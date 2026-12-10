@@ -1,0 +1,68 @@
+{
+  "name": "Two-Level Duplex MEP Model (10m x 7m x 2 Floors)",
+  "dimensions": { "nx": 20, "ny": 14, "nz": 12, "voxelSizeM": 0.5 },
+  "floorSlabLevels": [0, 6],
+  "plenumLevels": [5, 11],
+  "wallBoxes": [
+    { "x0": 0, "y0": 0, "z0": 1, "x1": 19, "y1": 0, "z1": 4 },
+    { "x0": 0, "y0": 13, "z0": 1, "x1": 19, "y1": 13, "z1": 4 },
+    { "x0": 0, "y0": 0, "z0": 1, "x1": 0, "y1": 13, "z1": 4 },
+    { "x0": 19, "y0": 0, "z0": 1, "x1": 19, "y1": 13, "z1": 4 },
+    { "x0": 1, "y0": 7, "z0": 1, "x1": 18, "y1": 7, "z1": 4 },
+    { "x0": 10, "y0": 1, "z0": 1, "x1": 10, "y1": 6, "z1": 4 },
+    { "x0": 5, "y0": 8, "z0": 1, "x1": 5, "y1": 12, "z1": 4 },
+    { "x0": 12, "y0": 8, "z0": 1, "x1": 12, "y1": 12, "z1": 4 },
+    { "x0": 0, "y0": 0, "z0": 7, "x1": 19, "y1": 0, "z1": 10 },
+    { "x0": 0, "y0": 13, "z0": 7, "x1": 19, "y1": 13, "z1": 10 },
+    { "x0": 0, "y0": 0, "z0": 7, "x1": 0, "y1": 13, "z1": 10 },
+    { "x0": 19, "y0": 0, "z0": 7, "x1": 19, "y1": 13, "z1": 10 },
+    { "x0": 1, "y0": 7, "z0": 7, "x1": 18, "y1": 7, "z1": 10 },
+    { "x0": 10, "y0": 1, "z0": 7, "x1": 10, "y1": 6, "z1": 10 },
+    { "x0": 9, "y0": 8, "z0": 7, "x1": 9, "y1": 12, "z1": 10 }
+  ],
+  "doorCutouts": [
+    { "x0": 3, "y0": 7, "z0": 1, "x1": 4, "y1": 7, "z1": 3 },
+    { "x0": 8, "y0": 7, "z0": 1, "x1": 9, "y1": 7, "z1": 3 },
+    { "x0": 15, "y0": 7, "z0": 1, "x1": 16, "y1": 7, "z1": 3 },
+    { "x0": 10, "y0": 3, "z0": 1, "x1": 10, "y1": 4, "z1": 3 },
+    { "x0": 6, "y0": 7, "z0": 7, "x1": 7, "y1": 7, "z1": 9 },
+    { "x0": 13, "y0": 7, "z0": 7, "x1": 14, "y1": 7, "z1": 9 },
+    { "x0": 10, "y0": 5, "z0": 7, "x1": 10, "y1": 6, "z1": 9 }
+  ],
+  "obstacles": [
+    { "x0": 13, "y0": 3, "z0": 5, "x1": 14, "y1": 4, "z1": 5 },
+    { "x0": 11, "y0": 4, "z0": 11, "x1": 12, "y1": 5, "z1": 11 }
+  ],
+  "shafts": [
+    { "id": "wet_shaft", "x": 2, "y": 6, "zMin": 0, "zMax": 11, "systems": ["cold_water", "hot_water", "drain"] },
+    { "id": "mech_shaft", "x": 17, "y": 2, "zMin": 0, "zMax": 11, "systems": ["hvac", "conduit"] }
+  ],
+  "fixtures": [
+    { "id": "fx_l1_kitchen_sink", "kind": "sink", "room": "kitchen", "x": 13, "y": 2, "z": 2, "systems": ["cold_water", "hot_water", "drain"] },
+    { "id": "fx_l1_bath1_wc", "kind": "toilet", "room": "bath1", "x": 7, "y": 11, "z": 2, "systems": ["cold_water", "drain"] },
+    { "id": "fx_l1_bath1_sink", "kind": "sink", "room": "bath1", "x": 10, "y": 10, "z": 2, "systems": ["cold_water", "hot_water", "drain"] },
+    { "id": "fx_l1_laundry_washer", "kind": "washer", "room": "laundry", "x": 2, "y": 11, "z": 2, "systems": ["cold_water", "hot_water", "drain", "conduit"] },
+    { "id": "fx_l1_living_hvac", "kind": "hvac_diffuser", "room": "living", "x": 5, "y": 3, "z": 4, "systems": ["hvac"] },
+    { "id": "fx_l2_bath2_shower", "kind": "shower", "room": "bath2", "x": 3, "y": 11, "z": 8, "systems": ["cold_water", "hot_water", "drain"] },
+    { "id": "fx_l2_bath2_wc", "kind": "toilet", "room": "bath2", "x": 6, "y": 11, "z": 8, "systems": ["cold_water", "drain"] },
+    { "id": "fx_l2_master_hvac", "kind": "hvac_diffuser", "room": "master_bed", "x": 5, "y": 3, "z": 10, "systems": ["hvac"] },
+    { "id": "fx_l2_bed2_outlet", "kind": "electrical_outlet", "room": "bed2", "x": 15, "y": 4, "z": 8, "systems": ["conduit"] }
+  ],
+  "routeRequests": [
+    { "id": "drain_l1_kitchen", "system": "drain", "source": [13, 2, 2], "target": [2, 6, 1] },
+    { "id": "drain_l1_bath1", "system": "drain", "source": [7, 11, 2], "target": [2, 6, 1] },
+    { "id": "drain_l1_laundry", "system": "drain", "source": [2, 11, 2], "target": [2, 6, 1] },
+    { "id": "drain_l2_bath2_shower", "system": "drain", "source": [3, 11, 8], "target": [2, 6, 7] },
+    { "id": "drain_l2_bath2_wc", "system": "drain", "source": [6, 11, 8], "target": [2, 6, 7] },
+    { "id": "cw_l1_kitchen", "system": "cold_water", "source": [2, 6, 5], "fixtureId": "fx_l1_kitchen_sink" },
+    { "id": "hw_l1_kitchen", "system": "hot_water", "source": [2, 6, 5], "fixtureId": "fx_l1_kitchen_sink" },
+    { "id": "cw_l1_bath1", "system": "cold_water", "source": [2, 6, 5], "fixtureId": "fx_l1_bath1_wc" },
+    { "id": "hw_l1_laundry", "system": "hot_water", "source": [2, 6, 5], "fixtureId": "fx_l1_laundry_washer" },
+    { "id": "cw_l2_bath2", "system": "cold_water", "source": [2, 6, 11], "fixtureId": "fx_l2_bath2_shower" },
+    { "id": "hw_l2_bath2", "system": "hot_water", "source": [2, 6, 11], "fixtureId": "fx_l2_bath2_shower" },
+    { "id": "hvac_l1_living", "system": "hvac", "source": [17, 2, 5], "fixtureId": "fx_l1_living_hvac" },
+    { "id": "hvac_l2_master", "system": "hvac", "source": [17, 2, 11], "fixtureId": "fx_l2_master_hvac" },
+    { "id": "elec_l1_laundry", "system": "conduit", "source": [17, 2, 5], "fixtureId": "fx_l1_laundry_washer" },
+    { "id": "elec_l2_bed2", "system": "conduit", "source": [17, 2, 11], "fixtureId": "fx_l2_bed2_outlet" }
+  ]
+}

@@ -3,156 +3,2572 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>building-mep-router — Z-Slice Viewer</title>
+  <title>building-mep-router — 2D/3D MEP Coordination HUD</title>
   <style>
+    :root {
+      --bg-void: #060a13;
+      --bg-panel: #0d1424;
+      --bg-card: #111b2e;
+      --bg-elevated: #16233b;
+      --border: #23334f;
+      --border-bright: #334a70;
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #38bdf8;
+      --accent-blue: #2563eb;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; }
-    header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: #1e293b; border-bottom: 1px solid #334155; }
-    header h1 { margin: 0; font-size: 1.05rem; }
-    .controls { display: flex; gap: 12px; align-items: center; font-size: 0.85rem; }
-    select, button { padding: 6px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; cursor: pointer; }
-    button.primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
-    main { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; padding: 14px; }
-    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-    .panel h2 { margin: 0; font-size: 0.92rem; }
-    #svg-wrap { width: 100%; min-height: 410px; background: #0b1120; border: 1px solid #334155; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
-    #svg-wrap svg { width: 100%; max-height: 430px; }
-    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .kpi { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 8px; }
-    .kpi .label { font-size: 0.72rem; color: #94a3b8; }
-    .kpi .val { font-size: 1rem; font-weight: 600; margin-top: 2px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #334155; }
-    th { color: #94a3b8; font-weight: 500; }
-    .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.78rem; color: #cbd5e1; }
-    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
-    .warnings { font-size: 0.78rem; color: #fcd34d; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    /* Header HUD */
+    .hud-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px 16px;
+      padding: 10px 16px;
+      background: linear-gradient(180deg, #10192d 0%, #0b1220 100%);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 12px;
+      color: #fff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      font-family: var(--mono);
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      align-items: center;
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    select, button {
+      font-family: var(--sans);
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.08s;
+    }
+
+    select:hover, button:hover {
+      border-color: var(--accent);
+      background: var(--bg-elevated);
+    }
+
+    button:active { transform: translateY(1px); }
+
+    button.primary {
+      background: var(--accent-blue);
+      border-color: #3b82f6;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    button.primary:hover {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+    }
+
+    button.small {
+      padding: 3px 8px;
+      font-size: 0.72rem;
+      font-family: var(--mono);
+    }
+
+    button.active-toggle {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: #e0f2fe;
+    }
+
+    /* Filter & Status Bar */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px 14px;
+      padding: 8px 16px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bar-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      margin-right: 4px;
+    }
+
+    .sys-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-card);
+      color: var(--text-primary);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      cursor: pointer;
+      user-select: none;
+      transition: opacity 0.15s, border-color 0.15s, background 0.15s;
+    }
+
+    .sys-pill .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .sys-pill .count {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border);
+      padding: 0 5px;
+      border-radius: 999px;
+      font-size: 0.66rem;
+      color: var(--text-secondary);
+    }
+
+    .sys-pill.is-active {
+      border-color: var(--pill-color, var(--accent));
+      background: rgba(17, 27, 46, 0.95);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    }
+
+    .sys-pill:not(.is-active) {
+      opacity: 0.42;
+      filter: grayscale(0.5);
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+
+    .status-badge.ok { border-color: rgba(34, 197, 94, 0.45); color: #86efac; background: rgba(20, 83, 45, 0.25); }
+    .status-badge.warn { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; background: rgba(120, 53, 15, 0.25); }
+    .status-badge.err { border-color: rgba(239, 68, 68, 0.55); color: #fca5a5; background: rgba(127, 29, 29, 0.3); }
+
+    /* Main Layout */
+    .hud-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 410px;
+      gap: 12px;
+      padding: 12px 16px 18px;
+      align-items: start;
+    }
+
+    .viewports-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 0.86rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .tag-mono {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      font-family: var(--mono);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+    }
+
+    /* 2D SVG Viewport */
+    .viewport-box {
+      position: relative;
+      width: 100%;
+      height: 450px;
+      background: #070c17;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #svg-wrap svg {
+      width: 100%;
+      height: 100%;
+      max-height: 450px;
+      display: block;
+    }
+
+    #svg-wrap svg .mep-route,
+    #svg-wrap svg .mep-fixture,
+    #svg-wrap svg .mep-clash {
+      cursor: pointer;
+      transition: opacity 0.14s;
+    }
+
+    #svg-wrap svg .mep-route.is-hidden,
+    #svg-wrap svg .mep-clash.is-hidden {
+      display: none;
+    }
+
+    #svg-wrap svg .mep-route.is-dimmed {
+      opacity: 0.22;
+    }
+
+    #svg-wrap svg .mep-route.is-highlighted .mep-seg {
+      filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.75));
+      stroke-width: 6.5;
+    }
+
+    /* 3D Canvas Viewport */
+    #canvas-3d {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-3d:active { cursor: grabbing; }
+
+    .canvas-overlay-hint {
+      position: absolute;
+      left: 10px;
+      bottom: 8px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(6, 10, 19, 0.78);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-family: var(--mono);
+      font-size: 0.67rem;
+      pointer-events: none;
+    }
+
+    .canvas-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Side Panel */
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .scrubber-row input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .z-layers-stack {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+      gap: 5px;
+    }
+
+    .z-layer-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 7px;
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 0.69rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .z-layer-btn.is-active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.14);
+      color: #e0f2fe;
+      font-weight: 600;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .kpi {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 8px;
+    }
+
+    .kpi .label {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+
+    .kpi .val {
+      font-size: 0.94rem;
+      font-weight: 700;
+      font-family: var(--mono);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .diag-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    .diag-item {
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 0.74rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .diag-item.clickable { cursor: pointer; }
+    .diag-item.clickable:hover { border-color: var(--accent); }
+
+    .diag-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+
+    .diag-msg {
+      color: var(--text-secondary);
+      font-size: 0.71rem;
+    }
+
+    .badge-mini {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 0.65rem;
+      font-family: var(--mono);
+      font-weight: 700;
+    }
+
+    .badge-mini.ok { background: rgba(34, 197, 94, 0.18); color: #86efac; }
+    .badge-mini.warn { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .badge-mini.err { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg-card);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.74rem;
+      font-family: var(--mono);
+    }
+
+    th, td {
+      text-align: left;
+      padding: 6px 7px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      background: #0d1628;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tfoot td {
+      background: #0d1628;
+      font-weight: 700;
+      border-top: 1px solid var(--border-bright);
+      border-bottom: none;
+      color: #f8fafc;
+    }
+
+    tbody tr.route-row { cursor: pointer; }
+    tbody tr.route-row:hover,
+    tbody tr.route-row.is-highlighted {
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .sys-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .sys-chip i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Floating Hover Tooltip */
+    #hud-tooltip {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      display: none;
+      min-width: 220px;
+      max-width: 310px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(8, 13, 25, 0.96);
+      border: 1px solid var(--border-bright);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      backdrop-filter: blur(6px);
+      font-size: 0.74rem;
+    }
+
+    .tt-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .tt-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 3px 10px;
+      font-family: var(--mono);
+      font-size: 0.71rem;
+    }
+
+    .tt-k { color: var(--text-muted); }
+    .tt-v { color: var(--text-primary); text-align: right; word-break: break-word; }
+
+    /* Milestone 3: Routing Controls, Priority List & Focused Clash */
+    .penalty-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .penalty-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .penalty-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      font-family: var(--mono);
+    }
+
+    .penalty-head strong {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .penalty-row input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .priority-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 2px;
+    }
+
+    .priority-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+
+    .priority-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .priority-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      cursor: grab;
+      user-select: none;
+      transition: border-color 0.14s, background 0.14s, opacity 0.14s;
+    }
+
+    .priority-item:hover {
+      border-color: var(--border-bright);
+      background: var(--bg-elevated);
+    }
+
+    .priority-item.is-dragging {
+      opacity: 0.45;
+      border-style: dashed;
+    }
+
+    .priority-item.drag-over {
+      border-color: var(--accent);
+      box-shadow: inset 0 2px 0 var(--accent);
+    }
+
+    .priority-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .priority-grip {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      line-height: 1;
+    }
+
+    .priority-rank {
+      display: inline-grid;
+      place-items: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+
+    .priority-actions {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .priority-actions button {
+      padding: 1px 6px;
+      font-size: 0.68rem;
+      line-height: 1.25;
+      font-family: var(--mono);
+    }
+
+    .controls-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .diag-item.is-focused {
+      border-color: #f43f5e;
+      background: rgba(127, 29, 29, 0.35);
+      box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.45);
+    }
+
+    #svg-wrap svg .mep-clash.is-focused circle,
+    #svg-wrap svg .mep-clash.is-focused polygon,
+    #svg-wrap svg .mep-clash.is-focused rect {
+      stroke: #ffffff !important;
+      stroke-width: 3px !important;
+      filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.95));
+    }
+
+    .panel-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1320px) {
+      .hud-main {
+        grid-template-columns: 1fr;
+      }
+      .side-panel {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 900px) {
+      .viewports-grid {
+        grid-template-columns: 1fr;
+      }
+      .side-panel {
+        grid-template-columns: 1fr;
+      }
+      .viewport-box {
+        height: 360px;
+      }
+      .kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
   </style>
 </head>
 <body>
-  <header>
-    <h1>building-mep-router (3D MEP Router &amp; Z-Slice Viewer)</h1>
+  <header class="hud-header">
+    <div class="brand">
+      <div class="brand-mark">MEP</div>
+      <div>
+        <h1 class="brand-title">building-mep-router</h1>
+        <div class="brand-sub" id="building-subtitle">Loading voxel building model...</div>
+      </div>
+    </div>
     <div class="controls">
-      <label>Mode:
+      <label class="ctrl-group">Mode
         <select id="mode-select">
           <option value="astar" selected>3D A* (Priority &amp; Clash-Aware)</option>
           <option value="v0_bfs">v0 BFS (Independent)</option>
         </select>
       </label>
-      <label>Fixture: <select id="fixture-select"></select></label>
-      <label>Z-Layer: <input id="z-slider" type="range" min="0" max="6" value="5" /> <span id="z-label">5</span></label>
+      <label class="ctrl-group">Building
+        <select id="fixture-select"></select>
+      </label>
+      <label class="ctrl-group">Clearance
+        <select id="clearance-select">
+          <option value="0" selected>0 voxels</option>
+          <option value="1">1 voxel envelope</option>
+        </select>
+      </label>
       <button id="btn-route" class="primary">Re-route</button>
     </div>
   </header>
-  <main>
-    <section class="panel">
-      <h2>Horizontal Voxel Slice &amp; MEP Paths</h2>
-      <div class="legend">
-        <span><i class="swatch" style="background:#38bdf8"></i>Cold Water</span>
-        <span><i class="swatch" style="background:#f97316"></i>Hot Water</span>
-        <span><i class="swatch" style="background:#a3e635"></i>Drain</span>
-        <span><i class="swatch" style="background:#c084fc"></i>HVAC</span>
-        <span><i class="swatch" style="background:#facc15"></i>Conduit</span>
-        <span><i class="swatch" style="background:#475569"></i>Wall</span>
-        <span><i class="swatch" style="background:#422006"></i>Shaft</span>
+
+  <div class="filter-bar">
+    <div class="pill-row" id="system-pills">
+      <span class="bar-label">Systems</span>
+      <!-- Rendered dynamically -->
+      <button type="button" class="small" id="btn-all-sys">All</button>
+      <button type="button" class="small" id="btn-none-sys">None</button>
+    </div>
+    <div class="status-strip">
+      <div class="status-badge" id="drain-status-pill">Drain Slope: —</div>
+      <div class="status-badge" id="clash-status-pill">Clashes: —</div>
+    </div>
+  </div>
+
+  <main class="hud-main">
+    <section class="viewports-grid">
+      <!-- 2D Z-Slice Floor SVG Viewer -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>2D Z-Slice Floor Plan <span class="tag-mono" id="svg-z-tag">Z=1</span></h2>
+          <span class="tag-mono" id="svg-hover-hint">Hover pipes / fixtures / clashes</span>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch" style="background:#334155"></i>Wall</span>
+          <span class="legend-item"><i class="swatch" style="background:#101f3d;border:1px solid #1e3a6d"></i>Plenum</span>
+          <span class="legend-item"><i class="swatch" style="background:#3b1d0a;border:1px dashed #d97706"></i>Shaft</span>
+          <span class="legend-item"><i class="swatch" style="background:#3f1424;border:1px solid #be123c"></i>Obstacle</span>
+          <span class="legend-item"><i class="swatch" style="background:#0284c7"></i>Fixture</span>
+          <span class="legend-item"><i class="swatch" style="background:#ef4444"></i>Clash</span>
+        </div>
+        <div class="viewport-box" id="svg-wrap"></div>
       </div>
-      <div id="svg-wrap"></div>
-      <div class="kpis" id="kpis"></div>
+
+      <!-- 3D Isometric Cutaway HTML5 Canvas -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>3D Isometric Cutaway <span class="tag-mono" id="canvas-z-tag">All Layers</span></h2>
+          <div class="canvas-controls">
+            <button type="button" class="small" id="btn-cutaway" title="Toggle slicing layers above active Z">Cutaway &le; Z</button>
+            <button type="button" class="small" id="btn-cam-iso">Iso</button>
+            <button type="button" class="small" id="btn-cam-top">Top</button>
+            <button type="button" class="small" id="btn-cam-front">Front</button>
+            <button type="button" class="small" id="btn-zoom-out">−</button>
+            <span class="tag-mono" id="zoom-label">100%</span>
+            <button type="button" class="small" id="btn-zoom-in">+</button>
+          </div>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch" style="background:#38bdf8"></i>cold_water</span>
+          <span class="legend-item"><i class="swatch" style="background:#f97316"></i>hot_water</span>
+          <span class="legend-item"><i class="swatch" style="background:#a3e635"></i>drain</span>
+          <span class="legend-item"><i class="swatch" style="background:#c084fc"></i>hvac</span>
+          <span class="legend-item"><i class="swatch" style="background:#facc15"></i>electrical</span>
+        </div>
+        <div class="viewport-box">
+          <canvas id="canvas-3d"></canvas>
+          <div class="canvas-overlay-hint">Drag: Orbit/Tilt · Wheel: Zoom · Shift+Drag: Pan</div>
+        </div>
+      </div>
     </section>
-    <section class="panel">
-      <h2>Bill of Materials &amp; Diagnostics</h2>
-      <div class="warnings" id="warnings-box"></div>
-      <table id="bom-table">
-        <thead>
-          <tr><th>System</th><th>Size</th><th>Routes</th><th>Length (m)</th><th>Elbows</th><th>Vert Trans</th><th>Est. Cost</th></tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-      <h2>Route Paths</h2>
-      <table id="routes-table">
-        <thead>
-          <tr><th>ID</th><th>System</th><th>Found</th><th>Steps</th><th>Elbows</th><th>Manhattan LB</th></tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </section>
+
+    <!-- Responsive Side Panel -->
+    <aside class="side-panel">
+      <!-- Z-Level Scrubber & KPIs -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Z-Level Scrubber</h2>
+          <span class="tag-mono" id="z-label">Z=1 (0.50 m)</span>
+        </div>
+        <div class="scrubber-row">
+          <button type="button" class="small" id="btn-z-down">Z−</button>
+          <input id="z-slider" type="range" min="0" max="6" value="1" />
+          <button type="button" class="small" id="btn-z-up">Z+</button>
+        </div>
+        <div class="z-layers-stack" id="z-layers-stack"></div>
+        <div class="kpis" id="kpis"></div>
+      </section>
+
+      <!-- Routing Controls (Penalties & System Priority) -->
+      <section class="panel" id="routing-controls-panel">
+        <div class="panel-head">
+          <h2>Routing Controls</h2>
+          <button type="button" class="small" id="btn-reset-controls">Reset</button>
+        </div>
+        <div class="penalty-grid">
+          <label class="penalty-row">
+            <span class="penalty-head"><span>Bend Penalty</span><strong id="val-bend-penalty">0.50</strong></span>
+            <input id="slider-bend-penalty" type="range" min="0" max="5" step="0.25" value="0.5" />
+          </label>
+          <label class="penalty-row">
+            <span class="penalty-head"><span>Riser Penalty</span><strong id="val-riser-penalty">1.00</strong></span>
+            <input id="slider-riser-penalty" type="range" min="0" max="8" step="0.5" value="1.0" />
+          </label>
+          <label class="penalty-row">
+            <span class="penalty-head"><span>Clash Penalty</span><strong id="val-clash-penalty">12.0</strong></span>
+            <input id="slider-clash-penalty" type="range" min="0" max="30" step="1" value="12" />
+          </label>
+        </div>
+        <div class="priority-wrap">
+          <div class="priority-header">
+            <span>System Priority (Drag to Reorder)</span>
+            <span>1 = First</span>
+          </div>
+          <ul class="priority-list" id="priority-list"></ul>
+        </div>
+        <div class="controls-footer">
+          <span class="tag-mono" id="controls-hint">Applies to 3D A*</span>
+          <button type="button" class="primary" id="btn-reroute-panel">Re-route</button>
+        </div>
+      </section>
+
+      <!-- Clash List Panel -->
+      <section class="panel" id="clash-panel">
+        <div class="panel-head">
+          <h2>Clash List <span class="tag-mono" id="clash-list-count">0</span></h2>
+          <div class="panel-head-actions">
+            <button type="button" class="small" id="btn-clear-clash-focus" style="display:none">Clear Focus</button>
+          </div>
+        </div>
+        <div class="diag-list" id="clash-diag-list"></div>
+      </section>
+
+      <!-- Drain Slope Diagnostics -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Drain-Slope Diagnostics</h2>
+        </div>
+        <div class="diag-list" id="drain-diag-list"></div>
+      </section>
+
+      <!-- Costed BOM Table -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Costed Bill of Materials</h2>
+          <div class="panel-head-actions">
+            <span class="tag-mono" id="bom-total-tag">$0.00</span>
+            <button type="button" class="small" id="btn-export-csv">Export CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="bom-table">
+            <thead>
+              <tr>
+                <th>System</th>
+                <th>Size</th>
+                <th>Runs</th>
+                <th>Len (m)</th>
+                <th>Elbows</th>
+                <th>Vert</th>
+                <th>Est. Cost</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+          </table>
+        </div>
+      </section>
+
+      <!-- Route Paths Inspector -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Route Paths</h2>
+          <span class="tag-mono" id="routes-count-tag">0 routes</span>
+        </div>
+        <div class="table-wrap">
+          <table id="routes-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>System</th>
+                <th>Len (m)</th>
+                <th>Elbows</th>
+                <th>Clash Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </aside>
   </main>
+
+  <div id="hud-tooltip"></div>
+
   <script>
-    const modeSelect = document.getElementById('mode-select');
-    const fixtureSelect = document.getElementById('fixture-select');
-    const zSlider = document.getElementById('z-slider');
-    const zLabel = document.getElementById('z-label');
-    const btnRoute = document.getElementById('btn-route');
-    const svgWrap = document.getElementById('svg-wrap');
-    const kpis = document.getElementById('kpis');
-    const bomBody = document.querySelector('#bom-table tbody');
-    const routesBody = document.querySelector('#routes-table tbody');
-    const warningsBox = document.getElementById('warnings-box');
+    (function () {
+      'use strict';
 
-    let currentBuilding = null;
+      const SYSTEM_DEFS = [
+        { id: 'cold_water', label: 'cold_water', color: '#38bdf8', width: 3.4, aliases: ['cold_water'] },
+        { id: 'hot_water',  label: 'hot_water',  color: '#f97316', width: 3.4, aliases: ['hot_water'] },
+        { id: 'drain',      label: 'drain',      color: '#a3e635', width: 4.5, aliases: ['drain'] },
+        { id: 'hvac',       label: 'hvac',       color: '#c084fc', width: 5.6, aliases: ['hvac'] },
+        { id: 'electrical', label: 'electrical', color: '#facc15', width: 2.7, aliases: ['electrical', 'conduit'] },
+      ];
 
-    function render(data) {
-      zSlider.max = data.dimensions.nz - 1;
-      zSlider.value = data.zLevel;
-      zLabel.textContent = `${data.zLevel} (${(data.zLevel * data.dimensions.voxelSizeM).toFixed(2)}m)`;
-      svgWrap.innerHTML = data.svg;
+      const SYSTEM_COLOR_MAP = {
+        cold_water: '#38bdf8',
+        hot_water: '#f97316',
+        drain: '#a3e635',
+        hvac: '#c084fc',
+        conduit: '#facc15',
+        electrical: '#facc15',
+      };
 
-      const b = data.bom;
-      kpis.innerHTML = [
-        ['Routed', `${data.routedCount} / ${data.routedCount + data.unroutedCount}`],
-        ['Total Length', `${b.totalLengthM.toFixed(1)} m`],
-        ['Est. Cost', `$${b.totalEstimatedCost.toFixed(2)}`],
-        ['Clashes', `${b.collisionCount} (${(data.clashes || []).length})`],
-      ].map(([l, v]) => `<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div></div>`).join('');
+      const SYSTEM_WIDTH_MAP = {
+        hvac: 5.6,
+        drain: 4.5,
+        cold_water: 3.4,
+        hot_water: 3.4,
+        conduit: 2.7,
+        electrical: 2.7,
+      };
 
-      const diagMessages = (data.drainDiagnostics || []).map(d => d.message);
-      warningsBox.textContent = (diagMessages.length ? diagMessages : b.drainWarnings).join(' | ');
-      bomBody.innerHTML = b.systems.map(s =>
-        `<tr><td>${s.system}</td><td>${s.nominalSizeLabel}</td><td>${s.routeCount}</td><td>${s.totalLengthM.toFixed(1)}</td>` +
-        `<td>${s.elbowCount}</td><td>${s.verticalTransitionCount}</td><td>$${s.estimatedCost.toFixed(2)}</td></tr>`
-      ).join('');
-      routesBody.innerHTML = data.routes.map(r =>
-        `<tr><td>${r.id}</td><td>${r.system}</td><td>${r.found ? 'YES' : 'NO'}</td>` +
-        `<td>${r.steps}</td><td>${r.elbows ?? 0}</td><td>${r.manhattanLB}</td></tr>`
-      ).join('');
-    }
+      function canonicalSystem(sys) {
+        return sys === 'conduit' ? 'electrical' : sys;
+      }
 
-    async function loadFixture(name) {
-      const z = zSlider.value;
-      const mode = modeSelect.value;
-      const res = await fetch(`/api/fixtures/${encodeURIComponent(name)}?z=${z}&mode=${encodeURIComponent(mode)}`);
-      const data = await res.json();
-      currentBuilding = data.building;
-      render(data);
-    }
+      function esc(val) {
+        return String(val ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
 
-    async function reroute() {
-      if (!currentBuilding) return;
-      const res = await fetch('/api/route', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          building: currentBuilding,
-          zLevel: Number(zSlider.value),
-          mode: modeSelect.value,
-        }),
+      // DOM elements
+      const modeSelect = document.getElementById('mode-select');
+      const fixtureSelect = document.getElementById('fixture-select');
+      const clearanceSelect = document.getElementById('clearance-select');
+      const btnRoute = document.getElementById('btn-route');
+      const buildingSubtitle = document.getElementById('building-subtitle');
+
+      const systemPillsContainer = document.getElementById('system-pills');
+      const btnAllSys = document.getElementById('btn-all-sys');
+      const btnNoneSys = document.getElementById('btn-none-sys');
+      const drainStatusPill = document.getElementById('drain-status-pill');
+      const clashStatusPill = document.getElementById('clash-status-pill');
+
+      const svgWrap = document.getElementById('svg-wrap');
+      const svgZTag = document.getElementById('svg-z-tag');
+      const canvas3d = document.getElementById('canvas-3d');
+      const ctx3d = canvas3d.getContext('2d');
+      const canvasZTag = document.getElementById('canvas-z-tag');
+      const btnCutaway = document.getElementById('btn-cutaway');
+      const btnCamIso = document.getElementById('btn-cam-iso');
+      const btnCamTop = document.getElementById('btn-cam-top');
+      const btnCamFront = document.getElementById('btn-cam-front');
+      const btnZoomOut = document.getElementById('btn-zoom-out');
+      const btnZoomIn = document.getElementById('btn-zoom-in');
+      const zoomLabel = document.getElementById('zoom-label');
+
+      const zSlider = document.getElementById('z-slider');
+      const zLabel = document.getElementById('z-label');
+      const btnZDown = document.getElementById('btn-z-down');
+      const btnZUp = document.getElementById('btn-z-up');
+      const zLayersStack = document.getElementById('z-layers-stack');
+      const kpisEl = document.getElementById('kpis');
+
+      const sliderBendPenalty = document.getElementById('slider-bend-penalty');
+      const sliderRiserPenalty = document.getElementById('slider-riser-penalty');
+      const sliderClashPenalty = document.getElementById('slider-clash-penalty');
+      const valBendPenalty = document.getElementById('val-bend-penalty');
+      const valRiserPenalty = document.getElementById('val-riser-penalty');
+      const valClashPenalty = document.getElementById('val-clash-penalty');
+      const priorityListEl = document.getElementById('priority-list');
+      const btnResetControls = document.getElementById('btn-reset-controls');
+      const btnReroutePanel = document.getElementById('btn-reroute-panel');
+      const clashListCount = document.getElementById('clash-list-count');
+      const btnClearClashFocus = document.getElementById('btn-clear-clash-focus');
+      const btnExportCsv = document.getElementById('btn-export-csv');
+
+      const drainDiagList = document.getElementById('drain-diag-list');
+      const clashDiagList = document.getElementById('clash-diag-list');
+      const bomBody = document.querySelector('#bom-table tbody');
+      const bomFoot = document.querySelector('#bom-table tfoot');
+      const bomTotalTag = document.getElementById('bom-total-tag');
+      const routesBody = document.querySelector('#routes-table tbody');
+      const routesCountTag = document.getElementById('routes-count-tag');
+      const tooltipEl = document.getElementById('hud-tooltip');
+
+      // Application state
+      const state = {
+        building: null,
+        data: null,
+        activeSystems: new Set(SYSTEM_DEFS.map(s => s.id)),
+        hoveredRouteId: null,
+        focusedClash: null,
+        focusedClashIndex: -1,
+        systemPriority: ['drain', 'hvac', 'cold_water', 'hot_water', 'electrical'],
+        cutawayAtZ: false,
+        routeSeq: 0,
+        cam: {
+          yaw: -0.68,
+          pitch: 0.58,
+          zoom: 1.0,
+          panX: 0,
+          panY: 0,
+        },
+        hitPrimitives: [],
+      };
+
+      function isSystemVisible(sys) {
+        return state.activeSystems.has(canonicalSystem(sys));
+      }
+
+      function buildSystemPills() {
+        const anchor = btnAllSys;
+        for (const def of SYSTEM_DEFS) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sys-pill is-active';
+          btn.dataset.system = def.id;
+          btn.setAttribute('aria-pressed', 'true');
+          btn.style.setProperty('--pill-color', def.color);
+          btn.innerHTML =
+            `<span class="dot" style="background:${def.color}"></span>` +
+            `<span>${def.label}</span>` +
+            `<span class="count" data-pill-count="${def.id}">0</span>`;
+          btn.addEventListener('click', () => {
+            if (state.activeSystems.has(def.id)) {
+              state.activeSystems.delete(def.id);
+            } else {
+              state.activeSystems.add(def.id);
+            }
+            syncSystemPillsUI();
+            applySystemFilterLive();
+          });
+          systemPillsContainer.insertBefore(btn, anchor);
+        }
+      }
+
+      const DEFAULT_PRIORITY = ['drain', 'hvac', 'cold_water', 'hot_water', 'electrical'];
+      let draggedPriorityIndex = null;
+
+      function syncPenaltyReadouts() {
+        valBendPenalty.textContent = Number(sliderBendPenalty.value).toFixed(2);
+        valRiserPenalty.textContent = Number(sliderRiserPenalty.value).toFixed(2);
+        valClashPenalty.textContent = Number(sliderClashPenalty.value).toFixed(1);
+      }
+
+      function buildAstarConfig() {
+        const clashPen = Number(sliderClashPenalty.value);
+        const expandedPriority = [];
+        for (const sys of state.systemPriority) {
+          if (sys === 'electrical') {
+            expandedPriority.push('conduit', 'electrical');
+          } else {
+            expandedPriority.push(sys);
+          }
+        }
+        return {
+          bendPenalty: Number(sliderBendPenalty.value),
+          verticalPenalty: Number(sliderRiserPenalty.value),
+          clashPenalty: clashPen,
+          sameSystemClashPenalty: Math.round(clashPen * (8 / 12) * 100) / 100,
+          systemPriority: expandedPriority,
+        };
+      }
+
+      function movePriorityItem(fromIdx, toIdx) {
+        if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+        if (fromIdx >= state.systemPriority.length || toIdx >= state.systemPriority.length) return;
+        const next = state.systemPriority.slice();
+        const [moved] = next.splice(fromIdx, 1);
+        next.splice(toIdx, 0, moved);
+        state.systemPriority = next;
+        renderPriorityList();
+      }
+
+      function renderPriorityList() {
+        priorityListEl.innerHTML = state.systemPriority.map((sys, idx) => {
+          const color = SYSTEM_COLOR_MAP[sys] || '#e2e8f0';
+          return (
+            `<li class="priority-item" draggable="true" data-priority-idx="${idx}" data-system="${esc(sys)}">` +
+            `<span class="priority-left">` +
+            `<span class="priority-grip" aria-hidden="true">&#8801;</span>` +
+            `<span class="priority-rank">${idx + 1}</span>` +
+            `<span class="sys-chip"><i style="background:${color}"></i>${esc(sys)}</span>` +
+            `</span>` +
+            `<span class="priority-actions">` +
+            `<button type="button" class="small" data-move-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Move up">&uarr;</button>` +
+            `<button type="button" class="small" data-move-down="${idx}" ${idx === state.systemPriority.length - 1 ? 'disabled' : ''} title="Move down">&darr;</button>` +
+            `</span>` +
+            `</li>`
+          );
+        }).join('');
+
+        priorityListEl.querySelectorAll('.priority-item').forEach(li => {
+          const idx = Number(li.dataset.priorityIdx);
+          li.addEventListener('dragstart', e => {
+            draggedPriorityIndex = idx;
+            li.classList.add('is-dragging');
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', String(idx));
+            }
+          });
+          li.addEventListener('dragover', e => {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            li.classList.add('drag-over');
+          });
+          li.addEventListener('dragleave', () => {
+            li.classList.remove('drag-over');
+          });
+          li.addEventListener('drop', e => {
+            e.preventDefault();
+            li.classList.remove('drag-over');
+            const fromIdx = draggedPriorityIndex !== null
+              ? draggedPriorityIndex
+              : Number(e.dataTransfer ? e.dataTransfer.getData('text/plain') : -1);
+            if (!Number.isNaN(fromIdx) && fromIdx >= 0) {
+              movePriorityItem(fromIdx, idx);
+            }
+            draggedPriorityIndex = null;
+          });
+          li.addEventListener('dragend', () => {
+            li.classList.remove('is-dragging');
+            priorityListEl.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            draggedPriorityIndex = null;
+          });
+        });
+
+        priorityListEl.querySelectorAll('[data-move-up]').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const idx = Number(btn.dataset.moveUp);
+            movePriorityItem(idx, idx - 1);
+          });
+        });
+        priorityListEl.querySelectorAll('[data-move-down]').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const idx = Number(btn.dataset.moveDown);
+            movePriorityItem(idx, idx + 1);
+          });
+        });
+      }
+
+      function applyClashFocusToSvg() {
+        const svg = svgWrap.querySelector('svg');
+        if (!svg) return;
+        const fc = state.focusedClash;
+        const targetCoord = fc ? fc.coord.join(',') : null;
+        svg.querySelectorAll('.mep-clash').forEach(el => {
+          const isMatch = Boolean(targetCoord && el.getAttribute('data-coord') === targetCoord);
+          el.classList.toggle('is-focused', isMatch);
+        });
+      }
+
+      function focus3DOnCoord(coord) {
+        if (!state.data || !coord) return;
+        const rect = canvas3d.getBoundingClientRect();
+        const w = Math.max(100, Math.floor(rect.width));
+        const h = Math.max(100, Math.floor(rect.height));
+        const dims = state.data.dimensions;
+
+        state.cam.zoom = Math.max(state.cam.zoom, 1.75);
+        state.cam.panX = 0;
+        state.cam.panY = 0;
+        const proj = projectPoint(coord[0] + 0.5, coord[1] + 0.5, coord[2] + 0.5, dims, w, h);
+        state.cam.panX = w * 0.5 - proj.x;
+        state.cam.panY = h * 0.5 - proj.y;
+        zoomLabel.textContent = `${Math.round(state.cam.zoom * 100)}%`;
+      }
+
+      function clearClashFocus() {
+        state.focusedClash = null;
+        state.focusedClashIndex = -1;
+        btnClearClashFocus.style.display = 'none';
+        clashDiagList.querySelectorAll('.diag-item').forEach(el => el.classList.remove('is-focused'));
+        applyClashFocusToSvg();
+        updateCanvasZTag();
+        draw3D();
+      }
+
+      function focusClash(clash, index) {
+        if (!clash || !state.data) return;
+        state.focusedClash = clash;
+        state.focusedClashIndex = index;
+        btnClearClashFocus.style.display = '';
+
+        // Ensure both clashing systems are visible
+        state.activeSystems.add(canonicalSystem(clash.systemA));
+        state.activeSystems.add(canonicalSystem(clash.systemB));
+        syncSystemPillsUI();
+
+        clashDiagList.querySelectorAll('.diag-item').forEach(el => {
+          el.classList.toggle('is-focused', Number(el.dataset.clashIndex) === index);
+        });
+
+        focus3DOnCoord(clash.coord);
+        setZLevel(clash.coord[2], { keepClashFocus: true });
+        applyClashFocusToSvg();
+        updateCanvasZTag();
+        draw3D();
+      }
+
+      async function exportBomCsv() {
+        if (!state.building || !state.data) return;
+        let csvText = state.data.bomCsv || '';
+        try {
+          const res = await fetch('/api/bom.csv', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              building: state.building,
+              zLevel: Number(zSlider.value),
+              mode: modeSelect.value,
+              clearanceVoxels: Number(clearanceSelect.value),
+              astarConfig: buildAstarConfig(),
+            }),
+          });
+          if (res.ok) {
+            csvText = await res.text();
+          }
+        } catch (_) {
+          // Fallback to bomCsv already present in state.data
+        }
+        if (!csvText) return;
+        const rawName = (fixtureSelect.value || 'mep-bom').replace(/\.json$/i, '');
+        const filename = `${rawName}-bom.csv`;
+        const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function syncSystemPillsUI() {
+        const routes = state.data ? state.data.routes : [];
+        const counts = {};
+        for (const def of SYSTEM_DEFS) counts[def.id] = 0;
+        for (const r of routes) {
+          const c = canonicalSystem(r.system);
+          if (counts[c] !== undefined) counts[c] += 1;
+        }
+        systemPillsContainer.querySelectorAll('.sys-pill').forEach(btn => {
+          const sys = btn.dataset.system;
+          const active = state.activeSystems.has(sys);
+          btn.classList.toggle('is-active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          const cntEl = btn.querySelector(`[data-pill-count="${sys}"]`);
+          if (cntEl) cntEl.textContent = String(counts[sys] ?? 0);
+        });
+      }
+
+      function applySystemFilterLive() {
+        // 1. Live filter 2D SVG routes & clashes without waiting on network
+        const svg = svgWrap.querySelector('svg');
+        if (svg) {
+          svg.querySelectorAll('.mep-route').forEach(el => {
+            const fsys = el.getAttribute('data-filter-system') || canonicalSystem(el.getAttribute('data-system') || '');
+            el.classList.toggle('is-hidden', !state.activeSystems.has(fsys));
+          });
+          svg.querySelectorAll('.mep-clash').forEach(el => {
+            const fsyss = (el.getAttribute('data-filter-systems') || '').split(/\s+/).filter(Boolean);
+            const visible = fsyss.length === 0 ? state.activeSystems.size > 0 : fsyss.every(s => state.activeSystems.has(s));
+            el.classList.toggle('is-hidden', !visible);
+          });
+        }
+        // 2. Live redraw 3D Canvas
+        draw3D();
+      }
+
+      function applyRouteHighlightLive() {
+        const hid = state.hoveredRouteId;
+        const svg = svgWrap.querySelector('svg');
+        if (svg) {
+          svg.querySelectorAll('.mep-route').forEach(el => {
+            const rid = el.getAttribute('data-route-id');
+            el.classList.toggle('is-highlighted', Boolean(hid && rid === hid));
+            el.classList.toggle('is-dimmed', Boolean(hid && rid !== hid));
+          });
+        }
+        routesBody.querySelectorAll('tr.route-row').forEach(tr => {
+          tr.classList.toggle('is-highlighted', Boolean(hid && tr.dataset.routeId === hid));
+        });
+        draw3D();
+      }
+
+      // Tooltip rendering
+      function showTooltip(clientX, clientY, html) {
+        tooltipEl.innerHTML = html;
+        tooltipEl.style.display = 'block';
+        const pad = 14;
+        const rect = tooltipEl.getBoundingClientRect();
+        let left = clientX + pad;
+        let top = clientY + pad;
+        if (left + rect.width > window.innerWidth - 10) {
+          left = Math.max(10, clientX - rect.width - pad);
+        }
+        if (top + rect.height > window.innerHeight - 10) {
+          top = Math.max(10, clientY - rect.height - pad);
+        }
+        tooltipEl.style.left = `${left}px`;
+        tooltipEl.style.top = `${top}px`;
+      }
+
+      function hideTooltip() {
+        tooltipEl.style.display = 'none';
+      }
+
+      function routeTooltipHtml(route, segZ) {
+        const color = SYSTEM_COLOR_MAP[route.system] || '#e2e8f0';
+        const zVals = (route.coords || []).map(c => c[2]);
+        const zMin = zVals.length ? Math.min(...zVals) : route.source[2];
+        const zMax = zVals.length ? Math.max(...zVals) : route.target[2];
+        const voxM = state.data ? state.data.dimensions.voxelSizeM : 0.5;
+        const zSpan = zMin === zMax ? `Z=${zMin} (${(zMin * voxM).toFixed(2)}m)` : `Z=${zMin}..${zMax}`;
+        const zLine = segZ !== undefined && segZ !== null
+          ? `Z=${segZ} (${(segZ * voxM).toFixed(2)}m) · ${zSpan}`
+          : zSpan;
+        const sysDisplay = route.system === 'conduit' ? 'conduit (electrical)' : route.system;
+        const clashClr = route.clashCount > 0 ? '#fca5a5' : '#86efac';
+        let html =
+          `<div class="tt-head">` +
+          `<span class="sys-chip"><i style="background:${color}"></i>${esc(route.id)}</span>` +
+          `<span style="color:${color}">${esc(sysDisplay)}</span>` +
+          `</div>` +
+          `<div class="tt-grid">` +
+          `<span class="tt-k">System</span><span class="tt-v">${esc(sysDisplay)}</span>` +
+          `<span class="tt-k">Z-Level</span><span class="tt-v">${esc(zLine)}</span>` +
+          `<span class="tt-k">Path Length</span><span class="tt-v">${Number(route.lengthM).toFixed(2)} m (${route.steps} steps)</span>` +
+          `<span class="tt-k">Elbow Count</span><span class="tt-v">${route.elbows}</span>` +
+          `<span class="tt-k">Clash Status</span><span class="tt-v" style="color:${clashClr}">${esc(route.clashStatus)}</span>`;
+        if (route.drainStatus) {
+          const dClr = route.drainStatus === 'VALID' ? '#86efac' : (route.drainStatus === 'WARN' ? '#fcd34d' : '#fca5a5');
+          html += `<span class="tt-k">Drain Slope</span><span class="tt-v" style="color:${dClr}">${esc(route.drainStatus)}</span>`;
+        }
+        html += `</div>`;
+        return html;
+      }
+
+      function fixtureTooltipHtml(fx) {
+        const data = state.data;
+        const voxM = data ? data.dimensions.voxelSizeM : 0.5;
+        const connRoutes = (data ? data.routes : []).filter(r =>
+          r.found && (
+            r.fixtureId === fx.id ||
+            (r.source[0] === fx.coord[0] && r.source[1] === fx.coord[1] && r.source[2] === fx.coord[2]) ||
+            (r.target[0] === fx.coord[0] && r.target[1] === fx.coord[1] && r.target[2] === fx.coord[2])
+          )
+        );
+        const totalLen = connRoutes.reduce((acc, r) => acc + r.lengthM, 0);
+        const totalElbows = connRoutes.reduce((acc, r) => acc + r.elbows, 0);
+        const totalClashes = connRoutes.reduce((acc, r) => acc + r.clashCount, 0);
+        const clashText = totalClashes === 0 ? 'Clean (0 clashes)' : `${totalClashes} clash(es) on connected run(s)`;
+        const clashClr = totalClashes > 0 ? '#fca5a5' : '#86efac';
+        const sysList = (fx.systems || []).map(s => s === 'conduit' ? 'conduit (electrical)' : s).join(', ') || 'none';
+
+        return (
+          `<div class="tt-head">` +
+          `<span>${esc(fx.id)}</span>` +
+          `<span style="color:#38bdf8">${esc(fx.kind)} (${esc(fx.room || 'room')})</span>` +
+          `</div>` +
+          `<div class="tt-grid">` +
+          `<span class="tt-k">System(s)</span><span class="tt-v">${esc(sysList)}</span>` +
+          `<span class="tt-k">Z-Level</span><span class="tt-v">Z=${fx.coord[2]} (${(fx.coord[2] * voxM).toFixed(2)}m) @ (${fx.coord.join(',')})</span>` +
+          `<span class="tt-k">Path Length</span><span class="tt-v">${totalLen.toFixed(2)} m (${connRoutes.length} run${connRoutes.length === 1 ? '' : 's'})</span>` +
+          `<span class="tt-k">Elbow Count</span><span class="tt-v">${totalElbows}</span>` +
+          `<span class="tt-k">Clash Status</span><span class="tt-v" style="color:${clashClr}">${esc(clashText)}</span>` +
+          `</div>`
+        );
+      }
+
+      function clashTooltipHtml(clash) {
+        const voxM = state.data ? state.data.dimensions.voxelSizeM : 0.5;
+        const kindTxt = clash.kind === 'shared_voxel' ? 'SHARED VOXEL CLASH' : 'CLEARANCE VIOLATION';
+        const clr = clash.kind === 'shared_voxel' ? '#fca5a5' : '#fcd34d';
+        return (
+          `<div class="tt-head">` +
+          `<span style="color:${clr}">${kindTxt}</span>` +
+          `<span>@ (${clash.coord.join(',')})</span>` +
+          `</div>` +
+          `<div class="tt-grid">` +
+          `<span class="tt-k">Systems</span><span class="tt-v">${esc(clash.systemA)} vs ${esc(clash.systemB)}</span>` +
+          `<span class="tt-k">Z-Level</span><span class="tt-v">Z=${clash.coord[2]} (${(clash.coord[2] * voxM).toFixed(2)}m)</span>` +
+          `<span class="tt-k">Routes</span><span class="tt-v">${esc(clash.routeA)} vs ${esc(clash.routeB)}</span>` +
+          `<span class="tt-k">Distance</span><span class="tt-v">${clash.distanceVoxels} voxel(s)</span>` +
+          `</div>`
+        );
+      }
+
+      // 2D SVG Hover delegation
+      svgWrap.addEventListener('mousemove', e => {
+        if (!state.data) return;
+        const target = e.target;
+        if (!target || typeof target.closest !== 'function') return;
+
+        const clashEl = target.closest('.mep-clash');
+        if (clashEl) {
+          const coord = clashEl.getAttribute('data-coord') || '';
+          const zLvl = Number(clashEl.getAttribute('data-z-level') || state.data.zLevel);
+          const summary = clashEl.getAttribute('data-clash-status') || 'Voxel clash';
+          const kind = clashEl.getAttribute('data-clash-kind') || 'shared_voxel';
+          const fsyss = clashEl.getAttribute('data-filter-systems') || '';
+          const voxM = state.data.dimensions.voxelSizeM;
+          showTooltip(
+            e.clientX,
+            e.clientY,
+            `<div class="tt-head"><span style="color:#fca5a5">${kind === 'shared_voxel' ? 'SHARED VOXEL CLASH' : 'CLEARANCE VIOLATION'}</span><span>@ (${esc(coord)})</span></div>` +
+            `<div class="tt-grid">` +
+            `<span class="tt-k">Systems</span><span class="tt-v">${esc(fsyss.replace(/\s+/g, ', '))}</span>` +
+            `<span class="tt-k">Z-Level</span><span class="tt-v">Z=${zLvl} (${(zLvl * voxM).toFixed(2)}m)</span>` +
+            `<span class="tt-k">Clash Status</span><span class="tt-v" style="color:#fca5a5">${esc(summary)}</span>` +
+            `</div>`
+          );
+          if (state.hoveredRouteId !== null) {
+            state.hoveredRouteId = null;
+            applyRouteHighlightLive();
+          }
+          return;
+        }
+
+        const fxEl = target.closest('.mep-fixture');
+        if (fxEl) {
+          const fxId = fxEl.getAttribute('data-fixture-id');
+          const fx = (state.data.grid?.fixtures || []).find(f => f.id === fxId);
+          if (fx) {
+            showTooltip(e.clientX, e.clientY, fixtureTooltipHtml(fx));
+          }
+          if (state.hoveredRouteId !== null) {
+            state.hoveredRouteId = null;
+            applyRouteHighlightLive();
+          }
+          return;
+        }
+
+        const routeEl = target.closest('.mep-route');
+        if (routeEl) {
+          const rid = routeEl.getAttribute('data-route-id');
+          const route = (state.data.routes || []).find(r => r.id === rid);
+          if (route) {
+            const segZ = Number(routeEl.getAttribute('data-z-level'));
+            showTooltip(e.clientX, e.clientY, routeTooltipHtml(route, segZ));
+            if (state.hoveredRouteId !== rid) {
+              state.hoveredRouteId = rid;
+              applyRouteHighlightLive();
+            }
+            return;
+          }
+        }
+
+        hideTooltip();
+        if (state.hoveredRouteId !== null) {
+          state.hoveredRouteId = null;
+          applyRouteHighlightLive();
+        }
       });
-      const data = await res.json();
-      render(data);
-    }
 
-    async function init() {
-      const res = await fetch('/api/fixtures');
-      const { fixtures } = await res.json();
-      fixtureSelect.innerHTML = fixtures.map(f => `<option value="${f}">${f}</option>`).join('');
-      if (fixtures.length) await loadFixture(fixtures[0]);
-    }
+      svgWrap.addEventListener('mouseleave', () => {
+        hideTooltip();
+        if (state.hoveredRouteId !== null) {
+          state.hoveredRouteId = null;
+          applyRouteHighlightLive();
+        }
+      });
 
-    modeSelect.addEventListener('change', reroute);
-    fixtureSelect.addEventListener('change', e => loadFixture(e.target.value));
-    zSlider.addEventListener('input', reroute);
-    btnRoute.addEventListener('click', reroute);
-    init();
+      // 3D Isometric Cutaway Canvas Engine
+      function projectPoint(x, y, z, dims, w, h) {
+        const cx = dims.nx * 0.5;
+        const cy = dims.ny * 0.5;
+        const cz = dims.nz * 0.5;
+        const zAspect = 1.45;
+
+        const rx = x - cx;
+        const ry = y - cy;
+        const rz = (z - cz) * zAspect;
+
+        const cyaw = Math.cos(state.cam.yaw);
+        const syaw = Math.sin(state.cam.yaw);
+        const x1 = rx * cyaw - ry * syaw;
+        const y1 = rx * syaw + ry * cyaw;
+
+        const cp = Math.cos(state.cam.pitch);
+        const sp = Math.sin(state.cam.pitch);
+
+        const maxSpan = Math.max(dims.nx, dims.ny, dims.nz * zAspect) + 3;
+        const baseScale = (Math.min(w, h) * 0.72) / maxSpan;
+        const scale = baseScale * state.cam.zoom;
+
+        const sx = w * 0.5 + state.cam.panX + x1 * scale;
+        const sy = h * 0.5 + state.cam.panY + (y1 * sp - rz * cp) * scale;
+        const depth = y1 * cp + rz * sp;
+
+        return { x: sx, y: sy, depth, scale };
+      }
+
+      function drawQuad(ctx, pts, fill, stroke, lineWidth) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.fill();
+        }
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lineWidth || 1;
+          ctx.stroke();
+        }
+      }
+
+      function drawVoxelBox(ctx, x0, y0, z0, x1, y1, z1, dims, w, h, colors) {
+        const p = (x, y, z) => projectPoint(x, y, z, dims, w, h);
+        const cyaw = Math.cos(state.cam.yaw);
+        const syaw = Math.sin(state.cam.yaw);
+
+        // Always top face (+Z)
+        if (state.cam.pitch > 0.02) {
+          drawQuad(ctx, [p(x0, y0, z1), p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z1)], colors.top, colors.stroke, 0.8);
+        }
+        // X-facing side visible to camera
+        if (syaw > 0.01) {
+          drawQuad(ctx, [p(x1, y0, z0), p(x1, y1, z0), p(x1, y1, z1), p(x1, y0, z1)], colors.sideA, colors.stroke, 0.8);
+        } else if (syaw < -0.01) {
+          drawQuad(ctx, [p(x0, y0, z0), p(x0, y1, z0), p(x0, y1, z1), p(x0, y0, z1)], colors.sideA, colors.stroke, 0.8);
+        }
+        // Y-facing side visible to camera
+        if (cyaw > 0.01) {
+          drawQuad(ctx, [p(x0, y1, z0), p(x1, y1, z0), p(x1, y1, z1), p(x0, y1, z1)], colors.sideB, colors.stroke, 0.8);
+        } else if (cyaw < -0.01) {
+          drawQuad(ctx, [p(x0, y0, z0), p(x1, y0, z0), p(x1, y0, z1), p(x0, y0, z1)], colors.sideB, colors.stroke, 0.8);
+        }
+      }
+
+      function pointSegDistSq(px, py, x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return (px - x1) * (px - x1) + (py - y1) * (py - y1);
+        let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        const projX = x1 + t * dx;
+        const projY = y1 + t * dy;
+        return (px - projX) * (px - projX) + (py - projY) * (py - projY);
+      }
+
+      function draw3D() {
+        const rect = canvas3d.getBoundingClientRect();
+        const w = Math.max(100, Math.floor(rect.width));
+        const h = Math.max(100, Math.floor(rect.height));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        if (canvas3d.width !== w * dpr || canvas3d.height !== h * dpr) {
+          canvas3d.width = w * dpr;
+          canvas3d.height = h * dpr;
+        }
+        ctx3d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx3d.clearRect(0, 0, w, h);
+
+        // Background gradient
+        const bgGrad = ctx3d.createLinearGradient(0, 0, 0, h);
+        bgGrad.addColorStop(0, '#070d1a');
+        bgGrad.addColorStop(1, '#040811');
+        ctx3d.fillStyle = bgGrad;
+        ctx3d.fillRect(0, 0, w, h);
+
+        state.hitPrimitives = [];
+        if (!state.data || !state.data.grid) return;
+
+        const data = state.data;
+        const dims = data.dimensions;
+        const cells = data.grid.cells;
+        const activeZ = data.zLevel;
+        const maxDrawZ = state.cutawayAtZ ? activeZ : dims.nz - 1;
+        const layerRoles = data.layerRoles || [];
+
+        // 1. Draw floor slab and plenum horizontal architectural layer planes
+        for (let z = 0; z <= maxDrawZ; z++) {
+          const role = layerRoles[z] || 'Room Level';
+          if (role === 'Floor Slab' || role === 'Ceiling Plenum') {
+            const zPlane = z + 0.05;
+            const c0 = projectPoint(0, 0, zPlane, dims, w, h);
+            const c1 = projectPoint(dims.nx, 0, zPlane, dims, w, h);
+            const c2 = projectPoint(dims.nx, dims.ny, zPlane, dims, w, h);
+            const c3 = projectPoint(0, dims.ny, zPlane, dims, w, h);
+            const isSlab = role === 'Floor Slab';
+            drawQuad(
+              ctx3d,
+              [c0, c1, c2, c3],
+              isSlab ? 'rgba(30, 41, 59, 0.42)' : 'rgba(23, 37, 84, 0.22)',
+              isSlab ? 'rgba(71, 85, 105, 0.55)' : 'rgba(59, 130, 246, 0.35)',
+              1
+            );
+
+            // Subtle grid lines on slab/plenum planes
+            ctx3d.strokeStyle = isSlab ? 'rgba(71, 85, 105, 0.18)' : 'rgba(56, 189, 248, 0.11)';
+            ctx3d.lineWidth = 0.7;
+            ctx3d.beginPath();
+            for (let x = 2; x < dims.nx; x += 2) {
+              const a = projectPoint(x, 0, zPlane, dims, w, h);
+              const b = projectPoint(x, dims.ny, zPlane, dims, w, h);
+              ctx3d.moveTo(a.x, a.y);
+              ctx3d.lineTo(b.x, b.y);
+            }
+            for (let y = 2; y < dims.ny; y += 2) {
+              const a = projectPoint(0, y, zPlane, dims, w, h);
+              const b = projectPoint(dims.nx, y, zPlane, dims, w, h);
+              ctx3d.moveTo(a.x, a.y);
+              ctx3d.lineTo(b.x, b.y);
+            }
+            ctx3d.stroke();
+          }
+        }
+
+        // 2. Wireframe building bounding box & Z-level ticks
+        ctx3d.strokeStyle = 'rgba(51, 65, 85, 0.55)';
+        ctx3d.lineWidth = 1;
+        const corners = [
+          [0, 0], [dims.nx, 0], [dims.nx, dims.ny], [0, dims.ny]
+        ];
+        ctx3d.beginPath();
+        for (const [cx, cy] of corners) {
+          const bot = projectPoint(cx, cy, 0, dims, w, h);
+          const top = projectPoint(cx, cy, dims.nz, dims, w, h);
+          ctx3d.moveTo(bot.x, bot.y);
+          ctx3d.lineTo(top.x, top.y);
+        }
+        ctx3d.stroke();
+
+        // Z-elevation axis labels on front-left corner
+        ctx3d.font = '10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        for (let z = 0; z < dims.nz; z++) {
+          const pt = projectPoint(0, dims.ny, z + 0.5, dims, w, h);
+          const isCur = z === activeZ;
+          ctx3d.fillStyle = isCur ? '#38bdf8' : 'rgba(148, 163, 184, 0.65)';
+          ctx3d.fillText(`Z${z}`, pt.x - 20, pt.y + 3);
+        }
+
+        // 3. Active Z-slice plane highlight (synchronized with 2D SVG Z-level)
+        {
+          const zp = activeZ + 0.5;
+          const p0 = projectPoint(0, 0, zp, dims, w, h);
+          const p1 = projectPoint(dims.nx, 0, zp, dims, w, h);
+          const p2 = projectPoint(dims.nx, dims.ny, zp, dims, w, h);
+          const p3 = projectPoint(0, dims.ny, zp, dims, w, h);
+          drawQuad(
+            ctx3d,
+            [p0, p1, p2, p3],
+            'rgba(56, 189, 248, 0.07)',
+            'rgba(56, 189, 248, 0.85)',
+            1.6
+          );
+        }
+
+        // 4. Collect depth-sorted 3D drawables (walls, obstacles, shafts, pipe segments, joints, fixtures, clashes)
+        const drawables = [];
+
+        for (let z = 0; z <= maxDrawZ; z++) {
+          for (let y = 0; y < dims.ny; y++) {
+            for (let x = 0; x < dims.nx; x++) {
+              const cell = cells[z][y][x];
+              if (cell === 'wall' || cell === 'obstacle' || cell === 'shaft') {
+                const center = projectPoint(x + 0.5, y + 0.5, z + 0.5, dims, w, h);
+                drawables.push({
+                  kind: 'voxel',
+                  cell,
+                  x, y, z,
+                  depth: center.depth - 0.15, // slightly behind pipes inside same cell
+                });
+              }
+            }
+          }
+        }
+
+        // Routed pipes & ducts (filtered by activeSystems!)
+        const hoveredId = state.hoveredRouteId;
+        for (const route of data.routes || []) {
+          if (!route.found || !route.coords || route.coords.length === 0) continue;
+          if (!isSystemVisible(route.system)) continue;
+
+          const coords = route.coords;
+          const isHigh = hoveredId === route.id;
+          const isDim = Boolean(hoveredId && !isHigh);
+
+          for (let i = 0; i < coords.length - 1; i++) {
+            const a = coords[i];
+            const b = coords[i + 1];
+            if (state.cutawayAtZ && a[2] > activeZ && b[2] > activeZ) continue;
+
+            const pa = projectPoint(a[0] + 0.5, a[1] + 0.5, a[2] + 0.5, dims, w, h);
+            const pb = projectPoint(b[0] + 0.5, b[1] + 0.5, b[2] + 0.5, dims, w, h);
+            drawables.push({
+              kind: 'pipeSeg',
+              route,
+              a, b,
+              pa, pb,
+              isHigh,
+              isDim,
+              depth: (pa.depth + pb.depth) * 0.5 + 0.25,
+            });
+          }
+
+          // Elbow / riser joints
+          for (let i = 0; i < coords.length; i++) {
+            const c = coords[i];
+            if (state.cutawayAtZ && c[2] > activeZ) continue;
+            const isElbow = i > 0 && i < coords.length - 1 && (
+              (coords[i][0] - coords[i - 1][0] !== coords[i + 1][0] - coords[i][0]) ||
+              (coords[i][1] - coords[i - 1][1] !== coords[i + 1][1] - coords[i][1]) ||
+              (coords[i][2] - coords[i - 1][2] !== coords[i + 1][2] - coords[i][2])
+            );
+            if (isElbow || i === 0 || i === coords.length - 1) {
+              const p = projectPoint(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5, dims, w, h);
+              drawables.push({
+                kind: 'pipeJoint',
+                route,
+                coord: c,
+                p,
+                isElbow,
+                isHigh,
+                isDim,
+                depth: p.depth + 0.28,
+              });
+            }
+          }
+        }
+
+        // Fixtures
+        for (const fx of data.grid.fixtures || []) {
+          if (state.cutawayAtZ && fx.coord[2] > activeZ) continue;
+          const p = projectPoint(fx.coord[0] + 0.5, fx.coord[1] + 0.5, fx.coord[2] + 0.5, dims, w, h);
+          drawables.push({
+            kind: 'fixture',
+            fx,
+            p,
+            depth: p.depth + 0.45,
+          });
+        }
+
+        // Clashes
+        for (const clash of data.clashes || []) {
+          if (state.cutawayAtZ && clash.coord[2] > activeZ) continue;
+          if (!isSystemVisible(clash.systemA) || !isSystemVisible(clash.systemB)) continue;
+          const p = projectPoint(clash.coord[0] + 0.5, clash.coord[1] + 0.5, clash.coord[2] + 0.5, dims, w, h);
+          drawables.push({
+            kind: 'clash',
+            clash,
+            p,
+            depth: p.depth + 0.65,
+          });
+        }
+
+        // Sort back-to-front
+        drawables.sort((u, v) => u.depth - v.depth);
+
+        // Render sorted primitives
+        for (const item of drawables) {
+          if (item.kind === 'voxel') {
+            const { cell, x, y, z } = item;
+            if (cell === 'wall') {
+              const isOnSlice = z === activeZ;
+              drawVoxelBox(ctx3d, x + 0.04, y + 0.04, z + 0.04, x + 0.96, y + 0.96, z + 0.96, dims, w, h, {
+                top: isOnSlice ? 'rgba(100, 116, 139, 0.34)' : 'rgba(71, 85, 105, 0.20)',
+                sideA: isOnSlice ? 'rgba(71, 85, 105, 0.30)' : 'rgba(51, 65, 85, 0.16)',
+                sideB: isOnSlice ? 'rgba(51, 65, 85, 0.32)' : 'rgba(30, 41, 59, 0.18)',
+                stroke: isOnSlice ? 'rgba(148, 163, 184, 0.42)' : 'rgba(71, 85, 105, 0.24)',
+              });
+            } else if (cell === 'obstacle') {
+              drawVoxelBox(ctx3d, x + 0.08, y + 0.08, z + 0.08, x + 0.92, y + 0.92, z + 0.92, dims, w, h, {
+                top: 'rgba(225, 29, 72, 0.55)',
+                sideA: 'rgba(190, 18, 60, 0.48)',
+                sideB: 'rgba(159, 18, 57, 0.52)',
+                stroke: 'rgba(251, 113, 133, 0.8)',
+              });
+            } else if (cell === 'shaft') {
+              drawVoxelBox(ctx3d, x + 0.12, y + 0.12, z + 0.02, x + 0.88, y + 0.88, z + 0.98, dims, w, h, {
+                top: 'rgba(217, 119, 6, 0.20)',
+                sideA: 'rgba(180, 83, 9, 0.18)',
+                sideB: 'rgba(146, 64, 14, 0.18)',
+                stroke: 'rgba(245, 158, 11, 0.45)',
+              });
+            }
+          } else if (item.kind === 'pipeSeg') {
+            const { route, a, b, pa, pb, isHigh, isDim } = item;
+            const color = SYSTEM_COLOR_MAP[route.system] || '#ffffff';
+            const baseW = (SYSTEM_WIDTH_MAP[route.system] || 3.5) * Math.max(0.75, Math.min(1.5, state.cam.zoom));
+            const alpha = isDim ? 0.2 : 0.96;
+
+            ctx3d.save();
+            ctx3d.globalAlpha = alpha;
+            ctx3d.lineCap = 'round';
+
+            // Dark casing
+            ctx3d.strokeStyle = isHigh ? '#ffffff' : '#020617';
+            ctx3d.lineWidth = baseW + (isHigh ? 4.2 : 2.6);
+            ctx3d.beginPath();
+            ctx3d.moveTo(pa.x, pa.y);
+            ctx3d.lineTo(pb.x, pb.y);
+            ctx3d.stroke();
+
+            // Inner colored pipe/duct
+            ctx3d.strokeStyle = color;
+            ctx3d.lineWidth = isHigh ? baseW + 1.5 : baseW;
+            ctx3d.beginPath();
+            ctx3d.moveTo(pa.x, pa.y);
+            ctx3d.lineTo(pb.x, pb.y);
+            ctx3d.stroke();
+
+            // Specular highlight
+            ctx3d.strokeStyle = 'rgba(255,255,255,0.35)';
+            ctx3d.lineWidth = Math.max(1, baseW * 0.28);
+            ctx3d.beginPath();
+            ctx3d.moveTo(pa.x, pa.y - 0.6);
+            ctx3d.lineTo(pb.x, pb.y - 0.6);
+            ctx3d.stroke();
+
+            ctx3d.restore();
+
+            state.hitPrimitives.push({
+              kind: 'route',
+              route,
+              segZ: a[2] === b[2] ? a[2] : `${a[2]}→${b[2]}`,
+              x1: pa.x, y1: pa.y,
+              x2: pb.x, y2: pb.y,
+              depth: item.depth,
+            });
+          } else if (item.kind === 'pipeJoint') {
+            const { route, p, isElbow, isHigh, isDim } = item;
+            const color = SYSTEM_COLOR_MAP[route.system] || '#ffffff';
+            const r = (isElbow ? 3.5 : 2.8) * Math.max(0.8, Math.min(1.35, state.cam.zoom));
+            ctx3d.save();
+            ctx3d.globalAlpha = isDim ? 0.2 : 0.95;
+            ctx3d.fillStyle = color;
+            ctx3d.strokeStyle = isHigh ? '#ffffff' : '#020617';
+            ctx3d.lineWidth = 1.4;
+            ctx3d.beginPath();
+            ctx3d.arc(p.x, p.y, r, 0, Math.PI * 2);
+            ctx3d.fill();
+            ctx3d.stroke();
+            ctx3d.restore();
+          } else if (item.kind === 'fixture') {
+            const { fx, p } = item;
+            const r = 6.2 * Math.max(0.8, Math.min(1.4, state.cam.zoom));
+            ctx3d.save();
+            ctx3d.fillStyle = '#0284c7';
+            ctx3d.strokeStyle = '#e0f2fe';
+            ctx3d.lineWidth = 1.8;
+            ctx3d.beginPath();
+            ctx3d.arc(p.x, p.y, r, 0, Math.PI * 2);
+            ctx3d.fill();
+            ctx3d.stroke();
+
+            ctx3d.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+            ctx3d.fillStyle = '#e2e8f0';
+            ctx3d.textAlign = 'center';
+            ctx3d.fillText(fx.id, p.x, p.y - r - 4);
+            ctx3d.restore();
+
+            state.hitPrimitives.push({
+              kind: 'fixture',
+              fx,
+              x: p.x, y: p.y, r: r + 5,
+              depth: item.depth,
+            });
+          } else if (item.kind === 'clash') {
+            const { clash, p } = item;
+            const isShared = clash.kind === 'shared_voxel';
+            const clr = isShared ? '#ef4444' : '#f59e0b';
+            const r = 7.5;
+            ctx3d.save();
+            ctx3d.fillStyle = isShared ? 'rgba(239, 68, 68, 0.28)' : 'rgba(245, 158, 11, 0.28)';
+            ctx3d.strokeStyle = clr;
+            ctx3d.lineWidth = 2;
+            ctx3d.beginPath();
+            ctx3d.moveTo(p.x, p.y - r);
+            ctx3d.lineTo(p.x + r, p.y);
+            ctx3d.lineTo(p.x, p.y + r);
+            ctx3d.lineTo(p.x - r, p.y);
+            ctx3d.closePath();
+            ctx3d.fill();
+            ctx3d.stroke();
+
+            ctx3d.fillStyle = '#ffffff';
+            ctx3d.font = '700 9px ui-monospace, monospace';
+            ctx3d.textAlign = 'center';
+            ctx3d.fillText('!', p.x, p.y + 3);
+            ctx3d.restore();
+
+            state.hitPrimitives.push({
+              kind: 'clash',
+              clash,
+              x: p.x, y: p.y, r: r + 5,
+              depth: item.depth,
+            });
+          }
+        }
+
+        // Focused clash target reticle
+        if (state.focusedClash) {
+          const fc = state.focusedClash;
+          const fp = projectPoint(fc.coord[0] + 0.5, fc.coord[1] + 0.5, fc.coord[2] + 0.5, dims, w, h);
+          ctx3d.save();
+          ctx3d.strokeStyle = '#fb7185';
+          ctx3d.lineWidth = 2.2;
+          ctx3d.setLineDash([4, 3]);
+          ctx3d.beginPath();
+          ctx3d.arc(fp.x, fp.y, 16, 0, Math.PI * 2);
+          ctx3d.stroke();
+          ctx3d.setLineDash([]);
+          ctx3d.strokeStyle = '#ffffff';
+          ctx3d.lineWidth = 1.6;
+          ctx3d.beginPath();
+          ctx3d.moveTo(fp.x - 22, fp.y);
+          ctx3d.lineTo(fp.x - 11, fp.y);
+          ctx3d.moveTo(fp.x + 11, fp.y);
+          ctx3d.lineTo(fp.x + 22, fp.y);
+          ctx3d.moveTo(fp.x, fp.y - 22);
+          ctx3d.lineTo(fp.x, fp.y - 11);
+          ctx3d.moveTo(fp.x, fp.y + 11);
+          ctx3d.lineTo(fp.x, fp.y + 22);
+          ctx3d.stroke();
+          ctx3d.font = '700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+          ctx3d.fillStyle = '#fecdd3';
+          ctx3d.textAlign = 'center';
+          ctx3d.fillText(`CLASH (${fc.coord.join(',')})`, fp.x, fp.y - 22);
+          ctx3d.restore();
+        }
+
+        // Shaft top labels
+        ctx3d.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx3d.textAlign = 'center';
+        for (const sh of data.grid.shafts || []) {
+          const topZ = Math.min(sh.zMax, maxDrawZ) + 1.05;
+          const pt = projectPoint(sh.x + 0.5, sh.y + 0.5, topZ, dims, w, h);
+          ctx3d.fillStyle = '#fbbf24';
+          ctx3d.fillText(sh.id, pt.x, pt.y - 4);
+        }
+      }
+
+      // 3D Pointer Orbit / Tilt / Pan / Zoom & Hover Hit-Testing
+      let dragState = null;
+
+      canvas3d.addEventListener('pointerdown', e => {
+        canvas3d.setPointerCapture(e.pointerId);
+        dragState = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          lastX: e.clientX,
+          lastY: e.clientY,
+          moved: false,
+          panMode: e.shiftKey || e.button === 2,
+        };
+      });
+
+      canvas3d.addEventListener('contextmenu', e => e.preventDefault());
+
+      canvas3d.addEventListener('pointermove', e => {
+        if (dragState && dragState.pointerId === e.pointerId) {
+          const dx = e.clientX - dragState.lastX;
+          const dy = e.clientY - dragState.lastY;
+          if (Math.abs(e.clientX - dragState.startX) > 3 || Math.abs(e.clientY - dragState.startY) > 3) {
+            dragState.moved = true;
+          }
+          dragState.lastX = e.clientX;
+          dragState.lastY = e.clientY;
+
+          if (dragState.panMode) {
+            state.cam.panX += dx;
+            state.cam.panY += dy;
+          } else {
+            state.cam.yaw += dx * 0.0085;
+            state.cam.pitch = Math.max(0.08, Math.min(1.52, state.cam.pitch + dy * 0.0075));
+          }
+          hideTooltip();
+          draw3D();
+          return;
+        }
+
+        // Hover hit-test in 3D canvas
+        if (!state.data || state.hitPrimitives.length === 0) return;
+        const rect = canvas3d.getBoundingClientRect();
+        const lx = e.clientX - rect.left;
+        const ly = e.clientY - rect.top;
+
+        // Check clashes & fixtures first (front-most)
+        let bestClash = null;
+        let bestFx = null;
+        let bestRoute = null;
+        let bestRouteDist = 11 * 11;
+
+        for (let i = state.hitPrimitives.length - 1; i >= 0; i--) {
+          const h = state.hitPrimitives[i];
+          if (h.kind === 'clash') {
+            const d2 = (lx - h.x) ** 2 + (ly - h.y) ** 2;
+            if (d2 <= h.r * h.r && (!bestClash || h.depth > bestClash.depth)) {
+              bestClash = h;
+            }
+          } else if (h.kind === 'fixture') {
+            const d2 = (lx - h.x) ** 2 + (ly - h.y) ** 2;
+            if (d2 <= h.r * h.r && (!bestFx || h.depth > bestFx.depth)) {
+              bestFx = h;
+            }
+          } else if (h.kind === 'route') {
+            const d2 = pointSegDistSq(lx, ly, h.x1, h.y1, h.x2, h.y2);
+            if (d2 <= bestRouteDist) {
+              bestRouteDist = d2;
+              bestRoute = h;
+            }
+          }
+        }
+
+        if (bestClash) {
+          showTooltip(e.clientX, e.clientY, clashTooltipHtml(bestClash.clash));
+          if (state.hoveredRouteId !== null) {
+            state.hoveredRouteId = null;
+            applyRouteHighlightLive();
+          }
+          return;
+        }
+
+        if (bestFx) {
+          showTooltip(e.clientX, e.clientY, fixtureTooltipHtml(bestFx.fx));
+          if (state.hoveredRouteId !== null) {
+            state.hoveredRouteId = null;
+            applyRouteHighlightLive();
+          }
+          return;
+        }
+
+        if (bestRoute) {
+          showTooltip(e.clientX, e.clientY, routeTooltipHtml(bestRoute.route, bestRoute.segZ));
+          if (state.hoveredRouteId !== bestRoute.route.id) {
+            state.hoveredRouteId = bestRoute.route.id;
+            applyRouteHighlightLive();
+          }
+          return;
+        }
+
+        hideTooltip();
+        if (state.hoveredRouteId !== null) {
+          state.hoveredRouteId = null;
+          applyRouteHighlightLive();
+        }
+      });
+
+      function endDrag(e) {
+        if (dragState && dragState.pointerId === e.pointerId) {
+          dragState = null;
+        }
+      }
+      canvas3d.addEventListener('pointerup', endDrag);
+      canvas3d.addEventListener('pointercancel', endDrag);
+      canvas3d.addEventListener('mouseleave', () => {
+        hideTooltip();
+        if (state.hoveredRouteId !== null) {
+          state.hoveredRouteId = null;
+          applyRouteHighlightLive();
+        }
+      });
+
+      canvas3d.addEventListener('wheel', e => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.1 : 0.91;
+        state.cam.zoom = Math.max(0.45, Math.min(3.5, state.cam.zoom * factor));
+        zoomLabel.textContent = `${Math.round(state.cam.zoom * 100)}%`;
+        draw3D();
+      }, { passive: false });
+
+      // Camera preset & zoom buttons
+      btnCamIso.addEventListener('click', () => {
+        state.cam.yaw = -0.68;
+        state.cam.pitch = 0.58;
+        state.cam.zoom = 1.0;
+        state.cam.panX = 0;
+        state.cam.panY = 0;
+        zoomLabel.textContent = '100%';
+        draw3D();
+      });
+      btnCamTop.addEventListener('click', () => {
+        state.cam.yaw = 0.0;
+        state.cam.pitch = 1.48;
+        state.cam.panX = 0;
+        state.cam.panY = 0;
+        draw3D();
+      });
+      btnCamFront.addEventListener('click', () => {
+        state.cam.yaw = 0.0;
+        state.cam.pitch = 0.18;
+        state.cam.panX = 0;
+        state.cam.panY = 0;
+        draw3D();
+      });
+      btnZoomIn.addEventListener('click', () => {
+        state.cam.zoom = Math.min(3.5, state.cam.zoom * 1.18);
+        zoomLabel.textContent = `${Math.round(state.cam.zoom * 100)}%`;
+        draw3D();
+      });
+      btnZoomOut.addEventListener('click', () => {
+        state.cam.zoom = Math.max(0.45, state.cam.zoom * 0.85);
+        zoomLabel.textContent = `${Math.round(state.cam.zoom * 100)}%`;
+        draw3D();
+      });
+      btnCutaway.addEventListener('click', () => {
+        state.cutawayAtZ = !state.cutawayAtZ;
+        btnCutaway.classList.toggle('active-toggle', state.cutawayAtZ);
+        updateCanvasZTag();
+        draw3D();
+      });
+
+      function updateCanvasZTag() {
+        if (!state.data) return;
+        const z = state.data.zLevel;
+        if (state.focusedClash) {
+          canvasZTag.textContent = `Focus Clash (${state.focusedClash.coord.join(',')})`;
+          return;
+        }
+        canvasZTag.textContent = state.cutawayAtZ ? `Cutaway Z ≤ ${z}` : `All Layers (Slice Z=${z})`;
+      }
+
+      // Render Side Panel, KPIs, Diagnostics, BOM, Routes, and Synchronized Viewports
+      function render(data) {
+        state.data = data;
+        const dims = data.dimensions;
+        const roles = data.layerRoles || [];
+        const role = roles[data.zLevel] || 'Room Level';
+
+        buildingSubtitle.textContent = `${data.name} · ${dims.nx}×${dims.ny}×${dims.nz} voxels @ ${dims.voxelSizeM}m · ${data.mode}`;
+        zSlider.min = 0;
+        zSlider.max = Math.max(0, dims.nz - 1);
+        zSlider.value = data.zLevel;
+        zLabel.textContent = `Z=${data.zLevel} (${(data.zLevel * dims.voxelSizeM).toFixed(2)} m · ${role})`;
+        svgZTag.textContent = `Z=${data.zLevel} · ${role}`;
+        updateCanvasZTag();
+
+        // Clickable Z-layers stack
+        const layerBtns = [];
+        for (let z = dims.nz - 1; z >= 0; z--) {
+          const rLabel = (roles[z] || 'Room').replace('Ceiling ', '').replace(' Level', '');
+          layerBtns.push(
+            `<button type="button" class="z-layer-btn ${z === data.zLevel ? 'is-active' : ''}" data-z-btn="${z}">` +
+            `<span>Z=${z}</span><span>${esc(rLabel)}</span></button>`
+          );
+        }
+        zLayersStack.innerHTML = layerBtns.join('');
+        zLayersStack.querySelectorAll('[data-z-btn]').forEach(btn => {
+          btn.addEventListener('click', () => setZLevel(Number(btn.dataset.zBtn)));
+        });
+
+        // 2D SVG
+        svgWrap.innerHTML = data.svg;
+        syncSystemPillsUI();
+        applySystemFilterLive();
+
+        // KPIs
+        const b = data.bom;
+        const totalClashes = (data.clashes || []).length;
+        const sharedCount = b.collisionCount;
+        const clashVal = totalClashes === 0 ? '0 Clean' : `${sharedCount}S / ${totalClashes - sharedCount}C`;
+        kpisEl.innerHTML = [
+          ['Routed', `${data.routedCount}/${data.routedCount + data.unroutedCount}`, data.unroutedCount === 0 ? '#86efac' : '#fca5a5'],
+          ['Length', `${b.totalLengthM.toFixed(1)} m`, '#e2e8f0'],
+          ['Est. Cost', `$${b.totalEstimatedCost.toFixed(2)}`, '#38bdf8'],
+          ['Clashes', clashVal, totalClashes === 0 ? '#86efac' : '#fca5a5'],
+        ].map(([l, v, c]) =>
+          `<div class="kpi"><div class="label">${l}</div><div class="val" style="color:${c}">${esc(v)}</div></div>`
+        ).join('');
+
+        // Status pills in top bar
+        const dDiags = data.drainDiagnostics || [];
+        const hasFailDrain = dDiags.some(d => !d.valid || d.hasUpwardClimb);
+        const hasWarnDrain = dDiags.some(d => d.hasFlatSegment);
+        if (dDiags.length === 0) {
+          drainStatusPill.className = 'status-badge';
+          drainStatusPill.textContent = 'Drain Slope: N/A';
+        } else if (hasFailDrain) {
+          drainStatusPill.className = 'status-badge err';
+          drainStatusPill.textContent = `Drain Slope: FAIL (${dDiags.filter(d => !d.valid).length} climbing)`;
+        } else if (hasWarnDrain) {
+          drainStatusPill.className = 'status-badge warn';
+          drainStatusPill.textContent = `Drain Slope: WARN (0% flat segments)`;
+        } else {
+          drainStatusPill.className = 'status-badge ok';
+          drainStatusPill.textContent = `Drain Slope: VALID (${dDiags.length} OK)`;
+        }
+
+        if (totalClashes === 0) {
+          clashStatusPill.className = 'status-badge ok';
+          clashStatusPill.textContent = 'Clashes: 0 (Clash-Free)';
+        } else {
+          clashStatusPill.className = 'status-badge err';
+          clashStatusPill.textContent = `Clashes: ${totalClashes} (${sharedCount} shared)`;
+        }
+
+        // Drain Diagnostics list
+        if (dDiags.length === 0) {
+          drainDiagList.innerHTML = `<div class="diag-item"><div class="diag-msg">No sanitary drain routes in model.</div></div>`;
+        } else {
+          drainDiagList.innerHTML = dDiags.map(d => {
+            const cls = !d.valid ? 'err' : (d.hasFlatSegment ? 'warn' : 'ok');
+            const label = !d.valid ? 'FAIL' : (d.hasFlatSegment ? 'WARN' : 'VALID');
+            const slopeInfo = d.slopeRatio !== null && d.slopeRatio !== undefined ? `drop ${d.netDropVoxels}v · ratio ${d.slopeRatio}` : `drop ${d.netDropVoxels}v`;
+            return (
+              `<div class="diag-item">` +
+              `<div class="diag-top"><span>${esc(d.routeId)} <small style="color:#94a3b8;font-weight:400">(${slopeInfo})</small></span>` +
+              `<span class="badge-mini ${cls}">${label}</span></div>` +
+              `<div class="diag-msg">${esc(d.message)}</div>` +
+              `</div>`
+            );
+          }).join('');
+        }
+
+        // Clash List panel
+        const clashes = data.clashes || [];
+        clashListCount.textContent = String(clashes.length);
+        if (state.focusedClash) {
+          const matchIdx = clashes.findIndex(c =>
+            c.coord[0] === state.focusedClash.coord[0] &&
+            c.coord[1] === state.focusedClash.coord[1] &&
+            c.coord[2] === state.focusedClash.coord[2] &&
+            c.routeA === state.focusedClash.routeA &&
+            c.routeB === state.focusedClash.routeB
+          );
+          if (matchIdx >= 0) {
+            state.focusedClash = clashes[matchIdx];
+            state.focusedClashIndex = matchIdx;
+            btnClearClashFocus.style.display = '';
+          } else {
+            state.focusedClash = null;
+            state.focusedClashIndex = -1;
+            btnClearClashFocus.style.display = 'none';
+          }
+        }
+        if (clashes.length === 0) {
+          clashDiagList.innerHTML =
+            `<div class="diag-item">` +
+            `<div class="diag-top"><span>3D Clash Check</span><span class="badge-mini ok">0 CLASHES</span></div>` +
+            `<div class="diag-msg">Zero shared-voxel or clearance violations detected.</div>` +
+            `</div>`;
+        } else {
+          clashDiagList.innerHTML = clashes.map((c, idx) => {
+            const isShared = c.kind === 'shared_voxel';
+            const focusedCls = idx === state.focusedClashIndex ? ' is-focused' : '';
+            return (
+              `<div class="diag-item clickable${focusedCls}" data-clash-index="${idx}" data-jump-z="${c.coord[2]}" title="Click to jump 2D slice and 3D view to (${c.coord.join(',')})">` +
+              `<div class="diag-top"><span>${esc(c.routeA)} × ${esc(c.routeB)}</span>` +
+              `<span class="badge-mini ${isShared ? 'err' : 'warn'}">${isShared ? 'SHARED' : 'CLEARANCE'} Z=${c.coord[2]}</span></div>` +
+              `<div class="diag-msg">${esc(c.systemA)} vs ${esc(c.systemB)} @ (${c.coord.join(',')})</div>` +
+              `</div>`
+            );
+          }).join('');
+          clashDiagList.querySelectorAll('[data-clash-index]').forEach(el => {
+            el.addEventListener('click', () => {
+              const idx = Number(el.dataset.clashIndex);
+              if (clashes[idx]) focusClash(clashes[idx], idx);
+            });
+          });
+        }
+        applyClashFocusToSvg();
+
+        // Costed BOM Table
+        bomTotalTag.textContent = `$${b.totalEstimatedCost.toFixed(2)}`;
+        bomBody.innerHTML = b.systems.map(s => {
+          const color = SYSTEM_COLOR_MAP[s.system] || '#e2e8f0';
+          return (
+            `<tr>` +
+            `<td><span class="sys-chip"><i style="background:${color}"></i>${esc(s.system)}</span></td>` +
+            `<td>${esc(s.nominalSizeLabel)}</td>` +
+            `<td>${s.routeCount}</td>` +
+            `<td>${s.totalLengthM.toFixed(1)}</td>` +
+            `<td>${s.elbowCount}</td>` +
+            `<td>${s.verticalTransitionCount}</td>` +
+            `<td>$${s.estimatedCost.toFixed(2)}</td>` +
+            `</tr>`
+          );
+        }).join('');
+
+        bomFoot.innerHTML =
+          `<tr>` +
+          `<td>TOTAL</td><td>—</td>` +
+          `<td>${data.routedCount}</td>` +
+          `<td>${b.totalLengthM.toFixed(1)}</td>` +
+          `<td>${b.totalElbows}</td>` +
+          `<td>${b.totalVerticalTransitions}</td>` +
+          `<td>$${b.totalEstimatedCost.toFixed(2)}</td>` +
+          `</tr>`;
+
+        // Route Paths Table
+        routesCountTag.textContent = `${data.routes.length} routes`;
+        routesBody.innerHTML = data.routes.map(r => {
+          const color = SYSTEM_COLOR_MAP[r.system] || '#e2e8f0';
+          const clashBadge = !r.found
+            ? `<span class="badge-mini err">UNROUTED</span>`
+            : (r.clashCount === 0
+              ? `<span class="badge-mini ok">CLEAN</span>`
+              : `<span class="badge-mini err">${r.clashCount} CLASH</span>`);
+          return (
+            `<tr class="route-row" data-route-id="${esc(r.id)}">` +
+            `<td>${esc(r.id)}</td>` +
+            `<td><span class="sys-chip"><i style="background:${color}"></i>${esc(r.system)}</span></td>` +
+            `<td>${r.found ? r.lengthM.toFixed(1) : '—'}</td>` +
+            `<td>${r.found ? r.elbows : '—'}</td>` +
+            `<td>${clashBadge}</td>` +
+            `</tr>`
+          );
+        }).join('');
+
+        routesBody.querySelectorAll('tr.route-row').forEach(tr => {
+          tr.addEventListener('mouseenter', () => {
+            state.hoveredRouteId = tr.dataset.routeId;
+            applyRouteHighlightLive();
+          });
+          tr.addEventListener('mouseleave', () => {
+            state.hoveredRouteId = null;
+            applyRouteHighlightLive();
+          });
+        });
+
+        applyRouteHighlightLive();
+      }
+
+      // API interactions
+      async function loadFixture(name) {
+        const seq = ++state.routeSeq;
+        const z = Number(zSlider.value);
+        const mode = modeSelect.value;
+        const clearance = Number(clearanceSelect.value);
+        const res = await fetch(
+          `/api/fixtures/${encodeURIComponent(name)}?z=${z}&mode=${encodeURIComponent(mode)}&clearance=${clearance}`
+        );
+        const data = await res.json();
+        if (seq !== state.routeSeq) return;
+        state.building = data.building;
+        state.focusedClash = null;
+        state.focusedClashIndex = -1;
+        btnClearClashFocus.style.display = 'none';
+        render(data);
+      }
+
+      async function reroute() {
+        if (!state.building) return;
+        const seq = ++state.routeSeq;
+        const res = await fetch('/api/route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            building: state.building,
+            zLevel: Number(zSlider.value),
+            mode: modeSelect.value,
+            clearanceVoxels: Number(clearanceSelect.value),
+            astarConfig: buildAstarConfig(),
+          }),
+        });
+        const data = await res.json();
+        if (seq !== state.routeSeq) return;
+        render(data);
+      }
+
+      function setZLevel(newZ, opts) {
+        const keepClashFocus = Boolean(opts && opts.keepClashFocus);
+        if (!keepClashFocus && state.focusedClash) {
+          state.focusedClash = null;
+          state.focusedClashIndex = -1;
+          btnClearClashFocus.style.display = 'none';
+        }
+        const maxZ = state.data ? state.data.dimensions.nz - 1 : Number(zSlider.max);
+        const clamped = Math.max(0, Math.min(maxZ, newZ));
+        zSlider.value = clamped;
+        if (state.data) {
+          // Instant 3D and Z-scrubber UI update before server 2D slice returns
+          state.data.zLevel = clamped;
+          const voxM = state.data.dimensions.voxelSizeM;
+          const role = (state.data.layerRoles || [])[clamped] || 'Room Level';
+          zLabel.textContent = `Z=${clamped} (${(clamped * voxM).toFixed(2)} m · ${role})`;
+          svgZTag.textContent = `Z=${clamped} · ${role}`;
+          zLayersStack.querySelectorAll('[data-z-btn]').forEach(btn => {
+            btn.classList.toggle('is-active', Number(btn.dataset.zBtn) === clamped);
+          });
+          updateCanvasZTag();
+          draw3D();
+        }
+        reroute();
+      }
+
+      // Wire events
+      buildSystemPills();
+      syncPenaltyReadouts();
+      renderPriorityList();
+
+      sliderBendPenalty.addEventListener('input', syncPenaltyReadouts);
+      sliderRiserPenalty.addEventListener('input', syncPenaltyReadouts);
+      sliderClashPenalty.addEventListener('input', syncPenaltyReadouts);
+
+      btnResetControls.addEventListener('click', () => {
+        sliderBendPenalty.value = '0.5';
+        sliderRiserPenalty.value = '1.0';
+        sliderClashPenalty.value = '12';
+        state.systemPriority = DEFAULT_PRIORITY.slice();
+        syncPenaltyReadouts();
+        renderPriorityList();
+        reroute();
+      });
+
+      btnReroutePanel.addEventListener('click', reroute);
+      btnClearClashFocus.addEventListener('click', clearClashFocus);
+      btnExportCsv.addEventListener('click', exportBomCsv);
+
+      btnAllSys.addEventListener('click', () => {
+        state.activeSystems = new Set(SYSTEM_DEFS.map(s => s.id));
+        syncSystemPillsUI();
+        applySystemFilterLive();
+      });
+
+      btnNoneSys.addEventListener('click', () => {
+        state.activeSystems.clear();
+        syncSystemPillsUI();
+        applySystemFilterLive();
+      });
+
+      modeSelect.addEventListener('change', reroute);
+      clearanceSelect.addEventListener('change', reroute);
+      fixtureSelect.addEventListener('change', e => loadFixture(e.target.value));
+      zSlider.addEventListener('input', () => setZLevel(Number(zSlider.value)));
+      btnZDown.addEventListener('click', () => setZLevel(Number(zSlider.value) - 1));
+      btnZUp.addEventListener('click', () => setZLevel(Number(zSlider.value) + 1));
+      btnRoute.addEventListener('click', reroute);
+
+      // ResizeObserver for crisp HiDPI 3D Canvas on layout/breakpoint changes
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => draw3D());
+        ro.observe(canvas3d);
+      } else {
+        window.addEventListener('resize', draw3D);
+      }
+
+      async function init() {
+        const res = await fetch('/api/fixtures');
+        const { fixtures } = await res.json();
+        fixtureSelect.innerHTML = fixtures.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+        if (fixtures.length) {
+          await loadFixture(fixtures[0]);
+        }
+      }
+
+      init();
+    })();
   </script>
 </body>
 </html>

@@ -1,10 +1,12 @@
 """3D voxel building MEP routing package."""
 
 from .bom import (
+    BOM_CSV_HEADER,
     DEFAULT_SYSTEM_COSTS,
     BomReport,
     SystemBom,
     SystemCostSpec,
+    bom_to_csv,
     compute_bom,
     count_elbows,
     count_vertical_steps,
@@ -40,6 +42,7 @@ from .svg_viewer import render_layer_svg
 
 __all__ = [
     "AStarConfig",
+    "BOM_CSV_HEADER",
     "BomReport",
     "BuildingGrid",
     "CellType",
@@ -55,6 +58,7 @@ __all__ = [
     "RoutingResult",
     "SystemBom",
     "SystemCostSpec",
+    "bom_to_csv",
     "compute_bom",
     "count_elbows",
     "count_vertical_steps",

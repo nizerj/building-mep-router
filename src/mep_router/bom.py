@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -193,6 +195,41 @@ class BomReport:
                 for s in self.systems
             ],
         }
+
+    def to_csv(self) -> str:
+        return bom_to_csv(self)
+
+
+BOM_CSV_HEADER: tuple[str, ...] = ("system", "diameter", "length", "elbows", "risers", "cost")
+
+
+def bom_to_csv(report: BomReport) -> str:
+    """Serialize a BomReport to CSV with columns: system,diameter,length,elbows,risers,cost."""
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(BOM_CSV_HEADER)
+    for s in report.systems:
+        writer.writerow(
+            [
+                s.system,
+                s.nominal_size_label,
+                f"{s.total_length_m:.3f}",
+                str(s.elbow_count),
+                str(s.vertical_transition_count),
+                f"{s.estimated_cost:.2f}",
+            ]
+        )
+    writer.writerow(
+        [
+            "TOTAL",
+            "",
+            f"{report.total_length_m:.3f}",
+            str(report.total_elbows),
+            str(report.total_vertical_transitions),
+            f"{report.total_estimated_cost:.2f}",
+        ]
+    )
+    return buf.getvalue()
 
 
 def compute_bom(

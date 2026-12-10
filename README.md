@@ -1,14 +1,14 @@
 # building-mep-router
 
-3D orthogonal Mechanical, Electrical, and Plumbing (MEP) routing engine and interactive Z-slice visualizer for multi-room apartment buildings.
+3D orthogonal Mechanical, Electrical, and Plumbing (MEP) routing engine and interactive 2D/3D visualizer for multi-room apartment buildings.
 
-## Implemented Baseline (v0.1)
+## Implemented
 
 - **Multi-Room 3D Voxel Grid Building Model** (`src/mep_router/model.py`): Represents building dimensions (`nx, ny, nz` at configurable `voxelSizeM`), structural walls with doorway cutouts, floor/ceiling plenums, vertical riser shafts, MEP fixtures, and source-to-fixture routing requests across disciplines (`cold_water`, `hot_water`, `drain`, `hvac`, `conduit`).
-- **Single-Pipe Manhattan Shortest-Path v0 Router** (`src/mep_router/router.py`): 6-neighbor 3D BFS router that computes valid shortest-path trajectories through walkable plenums, shafts, and open room voxels independently per route, while flagging cross-system voxel collisions and drain slope issues for downstream resolution.
-- **Bill-of-Materials (BOM) Calculator** (`src/mep_router/bom.py`): Computes per-system and total linear pipe/duct run length (`m`), 90-degree elbow counts from direction transitions, vertical riser segments, and pairwise path collision counts.
-- **Layer-Slice SVG Viewer & Chrome UI** (`src/mep_router/svg_viewer.py`, `src/mep_router/server.py`): Zero-dependency `http.server` web viewer allowing Z-layer scrubbing (floor slab, room elevation, ceiling plenum), system filtering, BOM inspection, and collision diagnostics.
-- **Fixtures & Test Suite** (`fixtures/`, `tests/`): Synthetic 2-bedroom (`two_bed_apartment_mep.json`) and studio (`compact_studio_mep.json`) building voxel models with `pytest` tests.
+- **System-Aware 3D A* & v0 BFS Routers** (`src/mep_router/router.py`): Configurable 6-neighbor 3D orthogonal A* router with bend, vertical riser, and soft clash penalties, system priority ordering, non-climbing sanitary drain-slope enforcement, exact 3D shared-voxel and clearance clash detection, plus the baseline v0 BFS router.
+- **Costed Bill-of-Materials & CSV Export** (`src/mep_router/bom.py`): Computes per-system and total linear pipe/duct run length (`m`), nominal diameters, 90-degree elbow counts, vertical riser transitions, estimated material/fitting costs, and downloadable CSV BOM export (`system,diameter,length,elbows,risers,cost`) via `POST /api/bom.csv` and `GET /api/fixtures/<name>/bom.csv`.
+- **2D Z-Slice SVG & 3D Isometric Cutaway HUD** (`src/mep_router/svg_viewer.py`, `src/mep_router/server.py`, `src/mep_router/web/index.html`): Zero-dependency `http.server` web viewer with synchronized 2D Z-slice SVG and interactive 3D HTML5 Canvas cutaway, system visibility pills, live routing control sliders (bend, riser, and clash penalties), drag-to-reorder system priority list with `POST /api/route` re-routing, clickable clash list jumping both 2D slice and 3D camera to the clash coordinate, BOM inspection, and CSV download.
+- **Fixtures & Test Suite** (`fixtures/`, `tests/`): Synthetic 2-level duplex (`duplex_mep.json` with 2 riser shafts, kitchen, 2 bathrooms, and laundry), 2-bedroom apartment (`two_bed_apartment_mep.json`), and studio (`compact_studio_mep.json`) building voxel models with `pytest` tests.
 
 ## Running Locally
 

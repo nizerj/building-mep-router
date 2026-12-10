@@ -1,6 +1,16 @@
-"""3D voxel building MEP routing baseline package."""
+"""3D voxel building MEP routing package."""
 
-from .bom import BomReport, SystemBom, compute_bom
+from .bom import (
+    DEFAULT_SYSTEM_COSTS,
+    BomReport,
+    SystemBom,
+    SystemCostSpec,
+    compute_bom,
+    count_elbows,
+    count_vertical_steps,
+    count_vertical_transitions,
+    get_system_cost_spec,
+)
 from .model import (
     BuildingGrid,
     CellType,
@@ -11,24 +21,53 @@ from .model import (
     load_building,
     parse_building,
 )
-from .router import RoutePath, RoutingResult, route_all_v0, route_single_bfs
+from .router import (
+    DEFAULT_SYSTEM_PRIORITY,
+    AStarConfig,
+    ClashRecord,
+    DrainSlopeDiagnostic,
+    RoutePath,
+    RoutingResult,
+    detect_clashes,
+    route_all_astar,
+    route_all_v0,
+    route_single_astar,
+    route_single_bfs,
+    validate_drain_routes,
+    validate_drain_slope,
+)
 from .svg_viewer import render_layer_svg
 
 __all__ = [
+    "AStarConfig",
     "BomReport",
     "BuildingGrid",
     "CellType",
+    "ClashRecord",
     "Coord3D",
+    "DEFAULT_SYSTEM_COSTS",
+    "DEFAULT_SYSTEM_PRIORITY",
+    "DrainSlopeDiagnostic",
     "Fixture",
     "RiserShaft",
     "RoutePath",
     "RouteRequest",
     "RoutingResult",
     "SystemBom",
+    "SystemCostSpec",
     "compute_bom",
+    "count_elbows",
+    "count_vertical_steps",
+    "count_vertical_transitions",
+    "detect_clashes",
+    "get_system_cost_spec",
     "load_building",
     "parse_building",
     "render_layer_svg",
+    "route_all_astar",
     "route_all_v0",
+    "route_single_astar",
     "route_single_bfs",
+    "validate_drain_routes",
+    "validate_drain_slope",
 ]

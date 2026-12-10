@@ -31,8 +31,14 @@
 </head>
 <body>
   <header>
-    <h1>building-mep-router (v0.1 BFS Layer-Slice Viewer)</h1>
+    <h1>building-mep-router (3D MEP Router &amp; Z-Slice Viewer)</h1>
     <div class="controls">
+      <label>Mode:
+        <select id="mode-select">
+          <option value="astar" selected>3D A* (Priority &amp; Clash-Aware)</option>
+          <option value="v0_bfs">v0 BFS (Independent)</option>
+        </select>
+      </label>
       <label>Fixture: <select id="fixture-select"></select></label>
       <label>Z-Layer: <input id="z-slider" type="range" min="0" max="6" value="5" /> <span id="z-label">5</span></label>
       <button id="btn-route" class="primary">Re-route</button>
@@ -58,20 +64,21 @@
       <div class="warnings" id="warnings-box"></div>
       <table id="bom-table">
         <thead>
-          <tr><th>System</th><th>Routes</th><th>Length (m)</th><th>Elbows</th><th>Vertical (m)</th></tr>
+          <tr><th>System</th><th>Size</th><th>Routes</th><th>Length (m)</th><th>Elbows</th><th>Vert Trans</th><th>Est. Cost</th></tr>
         </thead>
         <tbody></tbody>
       </table>
       <h2>Route Paths</h2>
       <table id="routes-table">
         <thead>
-          <tr><th>ID</th><th>System</th><th>Found</th><th>Steps</th><th>Manhattan LB</th></tr>
+          <tr><th>ID</th><th>System</th><th>Found</th><th>Steps</th><th>Elbows</th><th>Manhattan LB</th></tr>
         </thead>
         <tbody></tbody>
       </table>
     </section>
   </main>
   <script>
+    const modeSelect = document.getElementById('mode-select');
     const fixtureSelect = document.getElementById('fixture-select');
     const zSlider = document.getElementById('z-slider');
     const zLabel = document.getElementById('z-label');
@@ -94,24 +101,26 @@
       kpis.innerHTML = [
         ['Routed', `${data.routedCount} / ${data.routedCount + data.unroutedCount}`],
         ['Total Length', `${b.totalLengthM.toFixed(1)} m`],
-        ['Total Elbows', `${b.totalElbows}`],
-        ['Collisions', `${b.collisionCount}`],
+        ['Est. Cost', `$${b.totalEstimatedCost.toFixed(2)}`],
+        ['Clashes', `${b.collisionCount} (${(data.clashes || []).length})`],
       ].map(([l, v]) => `<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div></div>`).join('');
 
-      warningsBox.textContent = b.drainWarnings.join(' | ');
+      const diagMessages = (data.drainDiagnostics || []).map(d => d.message);
+      warningsBox.textContent = (diagMessages.length ? diagMessages : b.drainWarnings).join(' | ');
       bomBody.innerHTML = b.systems.map(s =>
-        `<tr><td>${s.system}</td><td>${s.routeCount}</td><td>${s.totalLengthM.toFixed(1)}</td>` +
-        `<td>${s.elbowCount}</td><td>${s.verticalLengthM.toFixed(1)}</td></tr>`
+        `<tr><td>${s.system}</td><td>${s.nominalSizeLabel}</td><td>${s.routeCount}</td><td>${s.totalLengthM.toFixed(1)}</td>` +
+        `<td>${s.elbowCount}</td><td>${s.verticalTransitionCount}</td><td>$${s.estimatedCost.toFixed(2)}</td></tr>`
       ).join('');
       routesBody.innerHTML = data.routes.map(r =>
         `<tr><td>${r.id}</td><td>${r.system}</td><td>${r.found ? 'YES' : 'NO'}</td>` +
-        `<td>${r.steps}</td><td>${r.manhattanLB}</td></tr>`
+        `<td>${r.steps}</td><td>${r.elbows ?? 0}</td><td>${r.manhattanLB}</td></tr>`
       ).join('');
     }
 
     async function loadFixture(name) {
       const z = zSlider.value;
-      const res = await fetch(`/api/fixtures/${encodeURIComponent(name)}?z=${z}`);
+      const mode = modeSelect.value;
+      const res = await fetch(`/api/fixtures/${encodeURIComponent(name)}?z=${z}&mode=${encodeURIComponent(mode)}`);
       const data = await res.json();
       currentBuilding = data.building;
       render(data);
@@ -122,7 +131,11 @@
       const res = await fetch('/api/route', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ building: currentBuilding, zLevel: Number(zSlider.value) }),
+        body: JSON.stringify({
+          building: currentBuilding,
+          zLevel: Number(zSlider.value),
+          mode: modeSelect.value,
+        }),
       });
       const data = await res.json();
       render(data);
@@ -135,6 +148,7 @@
       if (fixtures.length) await loadFixture(fixtures[0]);
     }
 
+    modeSelect.addEventListener('change', reroute);
     fixtureSelect.addEventListener('change', e => loadFixture(e.target.value));
     zSlider.addEventListener('input', reroute);
     btnRoute.addEventListener('click', reroute);

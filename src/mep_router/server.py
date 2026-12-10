@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .bom import compute_bom
+from .bom import compute_bom, count_elbows
 from .model import BuildingModelError, parse_building
-from .router import route_all_v0
+from .router import AStarConfig, route_all_astar, route_all_v0
 from .svg_viewer import render_layer_svg
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -26,14 +26,54 @@ def list_fixtures() -> list[str]:
     return sorted(p.name for p in FIXTURES_DIR.iterdir() if p.is_file() and p.suffix == ".json")
 
 
-def route_and_render(data: dict, z_level: int = 1, systems: set[str] | None = None) -> dict:
+def _parse_astar_config(raw_cfg: dict | None) -> AStarConfig | None:
+    if not raw_cfg:
+        return None
+    if not isinstance(raw_cfg, dict):
+        raise ValueError("'astarConfig' must be a JSON object.")
+    kwargs: dict = {}
+    if "bendPenalty" in raw_cfg:
+        kwargs["bend_penalty"] = float(raw_cfg["bendPenalty"])
+    if "verticalPenalty" in raw_cfg:
+        kwargs["vertical_penalty"] = float(raw_cfg["verticalPenalty"])
+    if "clashPenalty" in raw_cfg:
+        kwargs["clash_penalty"] = float(raw_cfg["clashPenalty"])
+    if "sameSystemClashPenalty" in raw_cfg:
+        kwargs["same_system_clash_penalty"] = float(raw_cfg["sameSystemClashPenalty"])
+    if "clearancePenalty" in raw_cfg:
+        kwargs["clearance_penalty"] = float(raw_cfg["clearancePenalty"])
+    if "clearanceRadius" in raw_cfg:
+        kwargs["clearance_radius"] = int(raw_cfg["clearanceRadius"])
+    if "enforceDrainNonClimbing" in raw_cfg:
+        kwargs["enforce_drain_non_climbing"] = bool(raw_cfg["enforceDrainNonClimbing"])
+    if "systemPriority" in raw_cfg:
+        kwargs["system_priority"] = tuple(str(s) for s in raw_cfg["systemPriority"])
+    return AStarConfig(**kwargs)
+
+
+def route_and_render(
+    data: dict,
+    z_level: int = 1,
+    systems: set[str] | None = None,
+    mode: str = "astar",
+    astar_config: AStarConfig | None = None,
+    clearance_voxels: int = 0,
+) -> dict:
     grid = parse_building(data)
     z = max(0, min(z_level, grid.nz - 1))
-    routing = route_all_v0(grid)
+    normalized_mode = mode.strip().lower()
+    if normalized_mode == "astar":
+        routing = route_all_astar(grid, config=astar_config, clearance_voxels=clearance_voxels)
+    elif normalized_mode in {"v0", "v0_bfs", "bfs"}:
+        routing = route_all_v0(grid, clearance_voxels=clearance_voxels)
+    else:
+        raise ValueError(f"Unsupported routing mode '{mode}'. Use 'astar' or 'v0_bfs'.")
+
     bom = compute_bom(routing, grid.voxel_size_m)
     svg = render_layer_svg(grid, z_level=z, routing=routing, system_filter=systems)
     return {
         "name": grid.name,
+        "mode": routing.mode,
         "dimensions": {
             "nx": grid.nx,
             "ny": grid.ny,
@@ -43,6 +83,35 @@ def route_and_render(data: dict, z_level: int = 1, systems: set[str] | None = No
         "zLevel": z,
         "routedCount": routing.routed_count,
         "unroutedCount": routing.unrouted_count,
+        "routingOrder": [r.request.id for r in routing.routes],
+        "collisionVoxels": [list(c) for c in routing.collision_voxels],
+        "clashes": [
+            {
+                "kind": c.kind,
+                "coord": list(c.coord),
+                "otherCoord": list(c.other_coord),
+                "routeA": c.route_a,
+                "routeB": c.route_b,
+                "systemA": c.system_a,
+                "systemB": c.system_b,
+                "distanceVoxels": c.distance_voxels,
+                "crossSystem": c.cross_system,
+            }
+            for c in routing.clashes
+        ],
+        "drainDiagnostics": [
+            {
+                "routeId": d.route_id,
+                "valid": d.valid,
+                "hasUpwardClimb": d.has_upward_climb,
+                "hasFlatSegment": d.has_flat_segment,
+                "climbingSegments": [[list(a), list(b)] for a, b in d.climbing_segments],
+                "netDropVoxels": d.net_drop_voxels,
+                "slopeRatio": d.slope_ratio,
+                "message": d.message,
+            }
+            for d in routing.drain_diagnostics
+        ],
         "bom": bom.to_dict(),
         "svg": svg,
         "routes": [
@@ -52,6 +121,7 @@ def route_and_render(data: dict, z_level: int = 1, systems: set[str] | None = No
                 "found": r.found,
                 "steps": r.step_count,
                 "manhattanLB": r.manhattan_lower_bound,
+                "elbows": count_elbows(r.coords),
             }
             for r in routing.routes
         ],
@@ -96,11 +166,23 @@ class MepRouterHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Fixture '{name}' not found."})
                 return
             qs = parse_qs(parsed.query)
-            z = int(qs.get("z", ["1"])[0])
-            raw_sys = qs.get("systems", [None])[0]
-            sys_filter = set(raw_sys.split(",")) if raw_sys else None
-            building_data = json.loads(fpath.read_text(encoding="utf-8"))
-            payload = route_and_render(building_data, z_level=z, systems=sys_filter)
+            try:
+                z = int(qs.get("z", ["1"])[0])
+                mode = qs.get("mode", ["astar"])[0]
+                clearance_voxels = int(qs.get("clearance", ["0"])[0])
+                raw_sys = qs.get("systems", [None])[0]
+                sys_filter = set(raw_sys.split(",")) if raw_sys else None
+                building_data = json.loads(fpath.read_text(encoding="utf-8"))
+                payload = route_and_render(
+                    building_data,
+                    z_level=z,
+                    systems=sys_filter,
+                    mode=mode,
+                    clearance_voxels=clearance_voxels,
+                )
+            except (json.JSONDecodeError, BuildingModelError, ValueError, KeyError) as exc:
+                self._send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": str(exc)})
+                return
             self._send_json(HTTPStatus.OK, {"building": building_data, **payload})
             return
 
@@ -118,8 +200,18 @@ class MepRouterHandler(BaseHTTPRequestHandler):
             body = json.loads(raw)
             building_data = body.get("building", body)
             z = int(body.get("zLevel", 1))
+            mode = str(body.get("mode", "astar"))
+            clearance_voxels = int(body.get("clearanceVoxels", 0))
+            astar_config = _parse_astar_config(body.get("astarConfig"))
             systems = set(body["systems"]) if body.get("systems") else None
-            payload = route_and_render(building_data, z_level=z, systems=systems)
+            payload = route_and_render(
+                building_data,
+                z_level=z,
+                systems=systems,
+                mode=mode,
+                astar_config=astar_config,
+                clearance_voxels=clearance_voxels,
+            )
             self._send_json(HTTPStatus.OK, payload)
         except (json.JSONDecodeError, BuildingModelError, ValueError, KeyError) as exc:
             self._send_json(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": str(exc)})

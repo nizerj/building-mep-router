@@ -1,0 +1,46 @@
+{
+  "name": "Two-Bedroom Apartment MEP Model (10m x 7m)",
+  "dimensions": { "nx": 20, "ny": 14, "nz": 7, "voxelSizeM": 0.5 },
+  "floorSlabLevels": [0],
+  "plenumLevels": [5, 6],
+  "wallBoxes": [
+    { "x0": 0, "y0": 0, "z0": 1, "x1": 19, "y1": 0, "z1": 4 },
+    { "x0": 0, "y0": 13, "z0": 1, "x1": 19, "y1": 13, "z1": 4 },
+    { "x0": 0, "y0": 0, "z0": 1, "x1": 0, "y1": 13, "z1": 4 },
+    { "x0": 19, "y0": 0, "z0": 1, "x1": 19, "y1": 13, "z1": 4 },
+    { "x0": 1, "y0": 7, "z0": 1, "x1": 18, "y1": 7, "z1": 4 },
+    { "x0": 10, "y0": 1, "z0": 1, "x1": 10, "y1": 6, "z1": 4 },
+    { "x0": 7, "y0": 8, "z0": 1, "x1": 7, "y1": 12, "z1": 4 },
+    { "x0": 13, "y0": 8, "z0": 1, "x1": 13, "y1": 12, "z1": 4 }
+  ],
+  "doorCutouts": [
+    { "x0": 4, "y0": 7, "z0": 1, "x1": 5, "y1": 7, "z1": 3 },
+    { "x0": 8, "y0": 7, "z0": 1, "x1": 9, "y1": 7, "z1": 3 },
+    { "x0": 15, "y0": 7, "z0": 1, "x1": 16, "y1": 7, "z1": 3 },
+    { "x0": 10, "y0": 3, "z0": 1, "x1": 10, "y1": 4, "z1": 3 }
+  ],
+  "obstacles": [
+    { "x0": 14, "y0": 2, "z0": 5, "x1": 15, "y1": 3, "z1": 5 }
+  ],
+  "shafts": [
+    { "id": "wet_shaft", "x": 2, "y": 6, "zMin": 0, "zMax": 6, "systems": ["cold_water", "hot_water", "drain"] },
+    { "id": "mech_shaft", "x": 17, "y": 2, "zMin": 0, "zMax": 6, "systems": ["hvac", "conduit"] }
+  ],
+  "fixtures": [
+    { "id": "fx_kitchen_sink", "kind": "sink", "room": "kitchen", "x": 12, "y": 2, "z": 2, "systems": ["cold_water", "hot_water", "drain"] },
+    { "id": "fx_bath_wc", "kind": "toilet", "room": "bath", "x": 3, "y": 10, "z": 2, "systems": ["cold_water", "drain"] },
+    { "id": "fx_bath_shower", "kind": "shower", "room": "bath", "x": 5, "y": 11, "z": 2, "systems": ["cold_water", "hot_water", "drain"] },
+    { "id": "fx_living_diffuser", "kind": "hvac_diffuser", "room": "living", "x": 4, "y": 3, "z": 4, "systems": ["hvac"] },
+    { "id": "fx_bed1_diffuser", "kind": "hvac_diffuser", "room": "bed1", "x": 10, "y": 10, "z": 4, "systems": ["hvac"] },
+    { "id": "fx_bed2_outlet", "kind": "electrical_outlet", "room": "bed2", "x": 16, "y": 10, "z": 2, "systems": ["conduit"] }
+  ],
+  "routeRequests": [
+    { "id": "cw_kitchen", "system": "cold_water", "source": [2, 6, 5], "fixtureId": "fx_kitchen_sink" },
+    { "id": "hw_kitchen", "system": "hot_water", "source": [2, 6, 5], "fixtureId": "fx_kitchen_sink" },
+    { "id": "cw_shower", "system": "cold_water", "source": [2, 6, 5], "fixtureId": "fx_bath_shower" },
+    { "id": "drain_wc", "system": "drain", "source": [3, 10, 2], "target": [2, 6, 1] },
+    { "id": "hvac_living", "system": "hvac", "source": [17, 2, 5], "fixtureId": "fx_living_diffuser" },
+    { "id": "hvac_bed1", "system": "hvac", "source": [17, 2, 5], "fixtureId": "fx_bed1_diffuser" },
+    { "id": "elec_bed2", "system": "conduit", "source": [17, 2, 5], "fixtureId": "fx_bed2_outlet" }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "Compact Studio MEP Model (7m x 6m)",
+  "dimensions": { "nx": 14, "ny": 12, "nz": 6, "voxelSizeM": 0.5 },
+  "floorSlabLevels": [0],
+  "plenumLevels": [4, 5],
+  "wallBoxes": [
+    { "x0": 0, "y0": 0, "z0": 1, "x1": 13, "y1": 0, "z1": 3 },
+    { "x0": 0, "y0": 11, "z0": 1, "x1": 13, "y1": 11, "z1": 3 },
+    { "x0": 0, "y0": 0, "z0": 1, "x1": 0, "y1": 11, "z1": 3 },
+    { "x0": 13, "y0": 0, "z0": 1, "x1": 13, "y1": 11, "z1": 3 },
+    { "x0": 1, "y0": 7, "z0": 1, "x1": 6, "y1": 7, "z1": 3 },
+    { "x0": 6, "y0": 7, "z0": 1, "x1": 6, "y1": 10, "z1": 3 }
+  ],
+  "doorCutouts": [
+    { "x0": 3, "y0": 7, "z0": 1, "x1": 4, "y1": 7, "z1": 3 }
+  ],
+  "shafts": [
+    { "id": "core_shaft", "x": 2, "y": 6, "zMin": 0, "zMax": 5, "systems": ["cold_water", "hot_water", "drain", "hvac", "conduit"] }
+  ],
+  "fixtures": [
+    { "id": "fx_kitchenette", "kind": "sink", "room": "studio", "x": 10, "y": 2, "z": 2, "systems": ["cold_water", "drain"] },
+    { "id": "fx_bath_sink", "kind": "sink", "room": "bath", "x": 4, "y": 9, "z": 2, "systems": ["cold_water", "hot_water", "drain"] },
+    { "id": "fx_studio_hvac", "kind": "hvac_diffuser", "room": "studio", "x": 9, "y": 6, "z": 3, "systems": ["hvac"] },
+    { "id": "fx_studio_panel", "kind": "subpanel", "room": "studio", "x": 11, "y": 9, "z": 2, "systems": ["conduit"] }
+  ],
+  "routeRequests": [
+    { "id": "cw_kitch", "system": "cold_water", "source": [2, 6, 4], "fixtureId": "fx_kitchenette" },
+    { "id": "hw_bath", "system": "hot_water", "source": [2, 6, 4], "fixtureId": "fx_bath_sink" },
+    { "id": "drain_kitch", "system": "drain", "source": [10, 2, 2], "target": [2, 6, 1] },
+    { "id": "hvac_main", "system": "hvac", "source": [2, 6, 4], "fixtureId": "fx_studio_hvac" },
+    { "id": "elec_main", "system": "conduit", "source": [2, 6, 4], "fixtureId": "fx_studio_panel" }
+  ]
+}

@@ -1,0 +1,11 @@
+[project]
+name = "building-mep-router"
+version = "0.1.0"
+description = "3D voxel building MEP routing baseline with BFS shortest-path router, BOM calculator, and layer-slice SVG viewer"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>building-mep-router — Z-Slice Viewer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #e2e8f0; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: #1e293b; border-bottom: 1px solid #334155; }
+    header h1 { margin: 0; font-size: 1.05rem; }
+    .controls { display: flex; gap: 12px; align-items: center; font-size: 0.85rem; }
+    select, button { padding: 6px 12px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; cursor: pointer; }
+    button.primary { background: #2563eb; border-color: #3b82f6; color: #fff; }
+    main { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; padding: 14px; }
+    .panel { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .panel h2 { margin: 0; font-size: 0.92rem; }
+    #svg-wrap { width: 100%; min-height: 410px; background: #0b1120; border: 1px solid #334155; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+    #svg-wrap svg { width: 100%; max-height: 430px; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .kpi { background: #0f172a; border: 1px solid #334155; border-radius: 6px; padding: 8px; }
+    .kpi .label { font-size: 0.72rem; color: #94a3b8; }
+    .kpi .val { font-size: 1rem; font-weight: 600; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 500; }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 0.78rem; color: #cbd5e1; }
+    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+    .warnings { font-size: 0.78rem; color: #fcd34d; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>building-mep-router (v0.1 BFS Layer-Slice Viewer)</h1>
+    <div class="controls">
+      <label>Fixture: <select id="fixture-select"></select></label>
+      <label>Z-Layer: <input id="z-slider" type="range" min="0" max="6" value="5" /> <span id="z-label">5</span></label>
+      <button id="btn-route" class="primary">Re-route</button>
+    </div>
+  </header>
+  <main>
+    <section class="panel">
+      <h2>Horizontal Voxel Slice &amp; MEP Paths</h2>
+      <div class="legend">
+        <span><i class="swatch" style="background:#38bdf8"></i>Cold Water</span>
+        <span><i class="swatch" style="background:#f97316"></i>Hot Water</span>
+        <span><i class="swatch" style="background:#a3e635"></i>Drain</span>
+        <span><i class="swatch" style="background:#c084fc"></i>HVAC</span>
+        <span><i class="swatch" style="background:#facc15"></i>Conduit</span>
+        <span><i class="swatch" style="background:#475569"></i>Wall</span>
+        <span><i class="swatch" style="background:#422006"></i>Shaft</span>
+      </div>
+      <div id="svg-wrap"></div>
+      <div class="kpis" id="kpis"></div>
+    </section>
+    <section class="panel">
+      <h2>Bill of Materials &amp; Diagnostics</h2>
+      <div class="warnings" id="warnings-box"></div>
+      <table id="bom-table">
+        <thead>
+          <tr><th>System</th><th>Routes</th><th>Length (m)</th><th>Elbows</th><th>Vertical (m)</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <h2>Route Paths</h2>
+      <table id="routes-table">
+        <thead>
+          <tr><th>ID</th><th>System</th><th>Found</th><th>Steps</th><th>Manhattan LB</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+  <script>
+    const fixtureSelect = document.getElementById('fixture-select');
+    const zSlider = document.getElementById('z-slider');
+    const zLabel = document.getElementById('z-label');
+    const btnRoute = document.getElementById('btn-route');
+    const svgWrap = document.getElementById('svg-wrap');
+    const kpis = document.getElementById('kpis');
+    const bomBody = document.querySelector('#bom-table tbody');
+    const routesBody = document.querySelector('#routes-table tbody');
+    const warningsBox = document.getElementById('warnings-box');
+
+    let currentBuilding = null;
+
+    function render(data) {
+      zSlider.max = data.dimensions.nz - 1;
+      zSlider.value = data.zLevel;
+      zLabel.textContent = `${data.zLevel} (${(data.zLevel * data.dimensions.voxelSizeM).toFixed(2)}m)`;
+      svgWrap.innerHTML = data.svg;
+
+      const b = data.bom;
+      kpis.innerHTML = [
+        ['Routed', `${data.routedCount} / ${data.routedCount + data.unroutedCount}`],
+        ['Total Length', `${b.totalLengthM.toFixed(1)} m`],
+        ['Total Elbows', `${b.totalElbows}`],
+        ['Collisions', `${b.collisionCount}`],
+      ].map(([l, v]) => `<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div></div>`).join('');
+
+      warningsBox.textContent = b.drainWarnings.join(' | ');
+      bomBody.innerHTML = b.systems.map(s =>
+        `<tr><td>${s.system}</td><td>${s.routeCount}</td><td>${s.totalLengthM.toFixed(1)}</td>` +
+        `<td>${s.elbowCount}</td><td>${s.verticalLengthM.toFixed(1)}</td></tr>`
+      ).join('');
+      routesBody.innerHTML = data.routes.map(r =>
+        `<tr><td>${r.id}</td><td>${r.system}</td><td>${r.found ? 'YES' : 'NO'}</td>` +
+        `<td>${r.steps}</td><td>${r.manhattanLB}</td></tr>`
+      ).join('');
+    }
+
+    async function loadFixture(name) {
+      const z = zSlider.value;
+      const res = await fetch(`/api/fixtures/${encodeURIComponent(name)}?z=${z}`);
+      const data = await res.json();
+      currentBuilding = data.building;
+      render(data);
+    }
+
+    async function reroute() {
+      if (!currentBuilding) return;
+      const res = await fetch('/api/route', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ building: currentBuilding, zLevel: Number(zSlider.value) }),
+      });
+      const data = await res.json();
+      render(data);
+    }
+
+    async function init() {
+      const res = await fetch('/api/fixtures');
+      const { fixtures } = await res.json();
+      fixtureSelect.innerHTML = fixtures.map(f => `<option value="${f}">${f}</option>`).join('');
+      if (fixtures.length) await loadFixture(fixtures[0]);
+    }
+
+    fixtureSelect.addEventListener('change', e => loadFixture(e.target.value));
+    zSlider.addEventListener('input', reroute);
+    btnRoute.addEventListener('click', reroute);
+    init();
+  </script>
+</body>
+</html>

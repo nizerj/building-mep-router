@@ -23,16 +23,3 @@ Run the test suite:
 ```bash
 pytest
 ```
-
-## Remaining Work (8+ Hour C2 Roadmap)
-
-1. **Multi-Layer Orthogonal A* & Rip-Up-and-Reroute Solver**: Replace independent BFS with congestion-penalized 3D A* and iterative rip-up-and-reroute across all MEP disciplines simultaneously.
-2. **Hard Geometric & Code Constraints**: Enforce zero pipe-duct-wall intersections, discipline-specific clearance envelopes, minimum sanitary drain slopes (1–2% grade), and minimum bend-radius limits for HVAC ducts and conduits.
-3. **Steiner Tree & Trunk-Branch Synthesis**: Consolidate parallel supply/drain runs into shared main trunks and branch takeoffs with tee fitting accounting.
-4. **3D Cutaway Chrome Viewer**: Add an interactive 3D cutaway visualization (Canvas/WebGL) showing structural walls, plenums, shafts, and collision-free color-coded MEP networks.
-
-### Done When Benchmarks
-
-- Achieves zero pipe-duct-wall and cross-discipline collisions across 200 randomized multi-room apartment plans.
-- Enforces 1–2% minimum downward slope on all sanitary drain runs and required clearance envelopes.
-- Keeps total routed length within 10% of independent shortest-path lower bounds across all 200 benchmark plans.
